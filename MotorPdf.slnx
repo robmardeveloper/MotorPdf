@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MotorPdf.Abstractions/MotorPdf.Abstractions.csproj" />
+    <Project Path="src/MotorPdf.Codecs/MotorPdf.Codecs.csproj" />
+    <Project Path="src/MotorPdf.Core/MotorPdf.Core.csproj" />
+    <Project Path="src/MotorPdf.Graphics/MotorPdf.Graphics.csproj" />
+    <Project Path="src/MotorPdf/MotorPdf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MotorPdf.Codecs.Tests/MotorPdf.Codecs.Tests.csproj" />
+    <Project Path="tests/MotorPdf.Core.Tests/MotorPdf.Core.Tests.csproj" />
+    <Project Path="tests/MotorPdf.Graphics.Tests/MotorPdf.Graphics.Tests.csproj" />
+    <Project Path="tests/MotorPdf.Tests/MotorPdf.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Adaptador/Adaptador.csproj" />
+    <Project Path="tools/PdfToPng/PdfToPng.csproj" />
+    <Project Path="tools/Rendimiento/Rendimiento.csproj" />
+    <Project Path="tools/Robustez/Robustez.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.pdf binary
+*.bin binary
+*.ppm binary
+*.png binary
+*.otf binary
+*.cff binary
+*.ttf binary
+*.raw binary
+*.jp2 binary
+*.j2k binary
+*.jpx binary
+*.jb2 binary

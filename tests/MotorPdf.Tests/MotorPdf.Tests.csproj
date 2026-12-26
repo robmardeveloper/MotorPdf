@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- These tests pass their own tokens on purpose: they check what the API does with them. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+
+  <!-- Versions already in the local NuGet cache, so restoring downloads nothing. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <!-- The encrypted files of the Core tests: each one fills its page with one colour. -->
+  <ItemGroup>
+    <None Include="..\MotorPdf.Core.Tests\Fixtures\cifrado_*.pdf" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A file encrypted for an X25519 certificate, with the certificate and its private key. -->
+    <None Include="..\MotorPdf.Core.Tests\Fixtures\clave_publica_x25519.*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A file encrypted for an RSA certificate, with the certificate and its private key. -->
+    <None Include="..\MotorPdf.Core.Tests\Fixtures\clave_publica_rsa.*;..\MotorPdf.Core.Tests\Fixtures\clave_publica_aes_256.pdf" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A JPEG 2000 image with an opacity channel, and its samples as OpenJPEG decodes them. -->
+    <None Include="..\MotorPdf.Codecs.Tests\Fixtures\jpx_rgba.*;..\MotorPdf.Codecs.Tests\Fixtures\jpx_lab_parametros.*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The substitute fonts, to embed them by hand and compare with the fonts left out. -->
+    <None Include="..\..\src\MotorPdf.Codecs\Fonts\Substitutes\*.otf;..\..\src\MotorPdf.Codecs\Fonts\Substitutes\*.cff" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MotorPdf\MotorPdf.csproj" />
+  </ItemGroup>
+
+</Project>

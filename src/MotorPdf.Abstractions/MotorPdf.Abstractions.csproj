@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>MotorPdf</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MotorPdf.Core" />
+    <InternalsVisibleTo Include="MotorPdf.Codecs" />
+    <InternalsVisibleTo Include="MotorPdf.Graphics" />
+    <InternalsVisibleTo Include="MotorPdf" />
+    <InternalsVisibleTo Include="MotorPdf.Core.Tests" />
+    <InternalsVisibleTo Include="MotorPdf.Codecs.Tests" />
+    <InternalsVisibleTo Include="MotorPdf.Graphics.Tests" />
+    <InternalsVisibleTo Include="MotorPdf.Tests" />
+  </ItemGroup>
+
+</Project>

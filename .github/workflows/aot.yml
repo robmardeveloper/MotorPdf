@@ -1,0 +1,46 @@
+# Publishes tools/PdfToPng with NativeAOT on Windows and runs it on a test file.
+# It checks that the engine compiles to native code with no trimming or AOT warning and that the program works.
+name: NativeAOT
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish with NativeAOT
+        shell: pwsh
+        run: |
+          dotnet publish tools/PdfToPng -c Release -r win-x64 -o publish 2>&1 | Tee-Object publish.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Warnings are already errors in the projects. This also catches any the native linker prints.
+          if (Select-String -Path publish.log -Pattern 'warning (IL|AOT|LNK)\d+' -Quiet) { Write-Error 'the publish gave warnings'; exit 1 }
+
+      - name: Run the native program
+        shell: pwsh
+        run: |
+          ./publish/pdftopng.exe tests/MotorPdf.Core.Tests/Fixtures/cifrado_aes_128.pdf 1 page.png 2
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $bytes = [System.IO.File]::ReadAllBytes('page.png')
+          $signature = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+          if ($bytes.Length -lt 100 -or (Compare-Object $bytes[0..7] $signature)) { Write-Error 'page.png is not a PNG'; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdftopng-win-x64
+          path: |
+            publish/pdftopng.exe
+            page.png

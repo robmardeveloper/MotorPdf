@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>MotorPdf</RootNamespace>
+    <PackageId>MotorPdf</PackageId>
+    <Description>Renders PDF pages to RGBA pixels. Pure C#, no native code, NativeAOT and trimming friendly.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MotorPdf.Abstractions\MotorPdf.Abstractions.csproj" />
+    <ProjectReference Include="..\MotorPdf.Core\MotorPdf.Core.csproj" />
+    <ProjectReference Include="..\MotorPdf.Codecs\MotorPdf.Codecs.csproj" />
+    <ProjectReference Include="..\MotorPdf.Graphics\MotorPdf.Graphics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MotorPdf.Tests" />
+  </ItemGroup>
+
+</Project>

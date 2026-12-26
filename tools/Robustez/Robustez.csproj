@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Damages PDF files on purpose (changed bytes, cut or repeated pieces, huge numbers, reference loops) and checks that
+       the engine only ever fails with its own exceptions, in less than 10 s and 1 GB. It uses only the public API. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AssemblyName>robustez</AssemblyName>
+    <RootNamespace>MotorPdf.Robustez</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MotorPdf\MotorPdf.csproj" />
+  </ItemGroup>
+
+</Project>
