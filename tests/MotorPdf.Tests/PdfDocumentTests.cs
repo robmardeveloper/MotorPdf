@@ -595,9 +595,14 @@ public sealed class PdfDocumentTests
         {
             if (i % 2 == 0)
             {
-                using var source = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+                // The cancel comes from a thread of its own: a timer of the thread pool can wait until the drawing
+                // ends when Parallel.For keeps every pool thread busy, as on a CI machine with few cores.
+                using var source = new CancellationTokenSource();
+                var canceller = new Thread(() => { Thread.Sleep(50); source.Cancel(); });
+                canceller.Start();
                 try { document.RenderPage(0, null, source.Token); }
                 catch (OperationCanceledException) { Interlocked.Increment(ref stopped); }
+                canceller.Join();
             }
             else
             {
