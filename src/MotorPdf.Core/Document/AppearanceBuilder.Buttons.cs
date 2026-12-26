@@ -4,7 +4,7 @@ namespace MotorPdf.Core;
 
 // Appearances of button fields without an /AP: check boxes, radio buttons and pushbuttons (ISO 32000-1, 12.7.4.2).
 // The standard gives each state of a check box or radio button its own appearance stream and says nothing of how a
-// viewer should draw one that is missing. The look here is an own decision (see COBERTURA): the frame from MK, and
+// viewer should draw one that is missing. The look here is an own decision (see docs/COVERAGE.md): the frame from MK, and
 // when the button is on its caption MK /CA, a character of ZapfDingbats as the programs that make forms write it.
 internal static partial class AppearanceBuilder
 {

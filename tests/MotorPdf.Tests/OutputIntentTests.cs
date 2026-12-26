@@ -203,7 +203,7 @@ public sealed class OutputIntentTests
         var with = CentrePixel(Pdf.PagesWithCatalog(Intents("GTS_PDFX"), [page], [content], ProfileObject()), options: options);
 
         // The simulation itself converts the inks without the profile: that part of PageDevice is not covered yet
-        // (see COBERTURA.md), so both are the same magenta.
+        // (see docs/COVERAGE.md), so both are the same magenta.
         Assert.Equal(without, with);
         Assert.True(with[0] > 200 && with[1] < 100 && with[2] > 100, string.Join(",", with));
     }

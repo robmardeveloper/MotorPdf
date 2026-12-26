@@ -91,7 +91,7 @@ public partial class Jbig2Tests
     public void A_gray_value_over_GRAYMAX_draws_the_last_pattern()
     {
         // T.88 assumes every gray value has a pattern. Here the annex H halftone, whose values reach 15, gets only
-        // the first 10 patterns: values 10 to 15 use pattern 9 (own decision, see COBERTURA).
+        // the first 10 patterns: values 10 to 15 use pattern 9 (own decision).
         var segments = Jbig2Segment.ReadFile(AnnexHBytes());
         var limits = DecodeLimits.Default;
         var patterns = PatternDictionary.Decode(segments[5], new Jbig2Budget(limits), limits)[..10];

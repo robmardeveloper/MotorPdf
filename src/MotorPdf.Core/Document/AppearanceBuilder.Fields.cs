@@ -21,7 +21,7 @@ internal static partial class AppearanceBuilder
     /// <summary>Characters of a value, lines of a text field and options of a list. Past this the rest is not drawn.</summary>
     private const int MaxText = 20_000, MaxLines = 1_000, MaxOptions = 10_000;
 
-    // Sizes the standard leaves to the viewer (own decisions, see COBERTURA).
+    // Sizes the standard leaves to the viewer (own decisions).
     private const double Padding = 2, LineFactor = 1.15, AutoMaximum = 12, AutoMinimum = 4, ListSize = 12;
     private const double AscentFactor = 0.8, CentreFactor = 0.3;
 

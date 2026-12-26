@@ -6,8 +6,7 @@ namespace MotorPdf.Tests;
 /// A page per Adobe CJK collection with visible text in a font left out of the file (PdfOpenOptions.CjkFontPath). The
 /// text is written in UTF-16 with the collection's Uni*-UTF16-H CMap. Without the option nothing is drawn, as before.
 /// With Noto Sans CJK (MOTORPDF_FUENTES_CJK, see DESCARGAS.md) every page is drawn. The tests that need the font are
-/// skipped without it. That the glyphs are the right characters is checked in CjkFontTests (Codecs), and in
-/// COBERTURA.md against MuPDF and Poppler drawing the same face embedded.
+/// skipped without it. That the glyphs are the right characters is checked in CjkFontTests (Codecs).
 /// </summary>
 public sealed class CjkFontPageTests
 {

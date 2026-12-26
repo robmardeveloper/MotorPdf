@@ -60,9 +60,9 @@ installed apart too: the script only runs them and reads their images.
 
 ## Known limits
 
-[docs/COBERTURA.md](docs/COBERTURA.md) lists every part of ISO 32000-2 that matters for reading and drawing, with its
-state and its tests. The parts left out on purpose are marked there with the reason. The main ones are XFA forms,
-loading a linearized file in parts, and catalog entries that do not change how a page looks. The document is in Spanish.
+[docs/COVERAGE.md](docs/COVERAGE.md) lists every part of ISO 32000-2 that matters for reading and drawing, with its
+state and its tests. What is not done yet is marked there as planned, with the reason. XFA forms are out of scope for
+now, and entries the standard lets a reader ignore are ignored when drawing.
 
 ## Licence
 

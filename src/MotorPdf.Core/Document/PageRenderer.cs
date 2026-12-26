@@ -220,7 +220,7 @@ internal static class PageRenderer
         var placed = Matrix.Multiply(formMatrix, fit);
         // NoRotate, and Text always (12.5.6.4): turned back by the page's /Rotate about the top-left corner of /Rect,
         // so it stays upright and that corner stays put. NoZoom is not applied: the scale here is an output resolution,
-        // not a zoom (see COBERTURA).
+        // not a zoom (see docs/COVERAGE.md).
         if (page.Rotate != 0 && ((flags & FlagNoRotate) != 0 || subtype == "Text"))
             placed = Matrix.Multiply(placed, Unrotate(page.Rotate, rect.X0, rect.Y1));
         if (ctx.Print && FixedPrint(file, annot, page, interpreterHelper) is { } fixedPrint) placed = Matrix.Multiply(placed, fixedPrint);
