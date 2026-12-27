@@ -215,9 +215,6 @@ internal sealed class CffFont
         return codes;
     }
 
-    /// <summary>SID of the glyph name (name-keyed fonts) or CID (CID-keyed fonts).</summary>
-    public int CharsetEntry(int glyphId) => glyphId >= 0 && glyphId < _charset.Length ? _charset[glyphId] : 0;
-
     /// <summary>Writes the outline in 1/1000 em. Returns false and writes nothing for a missing or damaged glyph.</summary>
     public bool WriteOutline(int glyphId, IPathSink sink)
     {

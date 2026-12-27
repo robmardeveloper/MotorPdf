@@ -1,4 +1,3 @@
-using MotorPdf.Graphics.Color;
 using MotorPdf.Graphics.Raster;
 
 namespace MotorPdf.Graphics.Shadings;

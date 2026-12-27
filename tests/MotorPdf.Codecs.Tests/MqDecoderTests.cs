@@ -12,7 +12,7 @@ public class MqDecoderTests
     private static readonly byte[] Coded = Convert.FromHexString(
         "84C73BFCE1A143040220000041 0DBB86F4317FFF88FF37471ADB6ADFFFAC".Replace(" ", ""));
 
-    private static byte[] DecodeAll(MqDecoder mq, Func<int> decode)
+    private static byte[] DecodeAll(Func<int> decode)
     {
         var bytes = new byte[Decisions.Length];
         for (int i = 0; i < bytes.Length * 8; i++)
@@ -25,7 +25,7 @@ public class MqDecoderTests
     {
         var mq = new MqDecoder(1);
         mq.Start(Coded, 0, Coded.Length);
-        Assert.Equal(Decisions, DecodeAll(mq, () => mq.Decode(0)));
+        Assert.Equal(Decisions, DecodeAll(() => mq.Decode(0)));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class MqDecoderTests
         var data = new byte[Coded.Length + 5];
         Coded.CopyTo(data, 5);
         mq.Start(data, 5, Coded.Length);
-        Assert.Equal(Decisions, DecodeAll(mq, () => mq.Decode(contexts, 2)));
+        Assert.Equal(Decisions, DecodeAll(() => mq.Decode(contexts, 2)));
     }
 
     [Fact]

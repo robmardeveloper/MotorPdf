@@ -129,14 +129,6 @@ internal sealed class HuffmanTable
         return new HuffmanTable(lines);
     }
 
-    /// <summary>A table of <paramref name="count"/> values coded with <paramref name="bits"/> bits each, code <c>i</c> for value <c>i</c>.</summary>
-    public static HuffmanTable FixedLength(int count, int bits)
-    {
-        var lengths = new int[count];
-        Array.Fill(lengths, bits);
-        return FromLengths(lengths);
-    }
-
     /// <summary>A table defined by a tables segment (7.4.13).</summary>
     public static HuffmanTable Parse(byte[] source, int start, int length)
     {

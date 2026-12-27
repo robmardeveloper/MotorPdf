@@ -298,12 +298,6 @@ internal sealed class CMap
 
     // ---- parsing sections ----
 
-    private static void SkipTo(ref PsLexer lexer, string end)
-    {
-        while (lexer.Next() is var t && t.Kind != PsKind.End)
-            if (t.Kind == PsKind.Operator && t.Text == end) return;
-    }
-
     private void Count(DecodeLimits limits)
     {
         if (++_entries > MaxEntries) throw new PdfLimitException("CMap has too many entries.");

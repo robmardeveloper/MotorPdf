@@ -18,11 +18,11 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
     private readonly double[] _results = new double[MaxStack]; // what the OtherSubrs leave for pop
     private readonly List<(double X, double Y)> _flexPoints = [];
     private int _sp, _rp;
-    private double _x, _y, _sbx;
+    private readonly CharstringPen _pen = new();
+    private double _sbx;
     private double _width;
-    private bool _open, _ended, _flex, _widthOnly;
+    private bool _ended, _flex, _widthOnly;
     private int _operators;
-    private IPathSink? _sink;
 
     /// <summary>
     /// Set when the glyph is a seac: a base and an accent, both StandardEncoding codes. The accent is moved by
@@ -33,13 +33,13 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
     /// <summary>Runs the charstring. With a null <paramref name="sink"/> it stops at hsbw or sbw, as only the width is needed.</summary>
     public double Run(ReadOnlyMemory<byte> charstring, IPathSink? sink)
     {
-        _sink = sink;
+        _pen.Reset(sink);
         _widthOnly = sink is null;
-        _sp = _rp = 0; _x = _y = _sbx = 0; _width = 0;
-        _open = _ended = _flex = false; _operators = 0; Seac = null;
+        _sp = _rp = 0; _sbx = 0; _width = 0;
+        _ended = _flex = false; _operators = 0; Seac = null;
         _flexPoints.Clear();
         Execute(charstring.Span, 0);
-        ClosePath();
+        _pen.ClosePath();
         return _width;
     }
 
@@ -54,18 +54,7 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
             // ---- operands ----
             if (b0 >= 32)
             {
-                double v;
-                if (b0 <= 246) v = b0 - 139;
-                else if (b0 <= 250) { Need(code, i, 1); v = (b0 - 247) * 256 + code[i++] + 108; }
-                else if (b0 <= 254) { Need(code, i, 1); v = -(b0 - 251) * 256 - code[i++] - 108; }
-                else
-                {
-                    // A 32-bit integer, not the 16.16 fixed of Type 2.
-                    Need(code, i, 4);
-                    v = (code[i] << 24) | (code[i + 1] << 16) | (code[i + 2] << 8) | code[i + 3];
-                    i += 4;
-                }
-                Push(v);
+                Push(CharstringPen.Operand(code, ref i, b0, fixed1616: false));
                 continue;
             }
 
@@ -81,7 +70,7 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
 
                 case 13: // hsbw: sbx wx
                     _sbx = Arg(0);
-                    _x = _sbx; _y = 0;
+                    _pen.X = _sbx; _pen.Y = 0;
                     _width = Arg(1);
                     _sp = 0;
                     if (_widthOnly) _ended = true;
@@ -91,25 +80,25 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
                 case 22: MoveBy(Arg(0), 0); _sp = 0; break;      // hmoveto
                 case 4: MoveBy(0, Arg(0)); _sp = 0; break;       // vmoveto
 
-                case 5: LineBy(Arg(0), Arg(1)); _sp = 0; break;  // rlineto
-                case 6: LineBy(Arg(0), 0); _sp = 0; break;       // hlineto
-                case 7: LineBy(0, Arg(0)); _sp = 0; break;       // vlineto
+                case 5: _pen.LineBy(Arg(0), Arg(1)); _sp = 0; break;  // rlineto
+                case 6: _pen.LineBy(Arg(0), 0); _sp = 0; break;       // hlineto
+                case 7: _pen.LineBy(0, Arg(0)); _sp = 0; break;       // vlineto
 
                 case 8: // rrcurveto
-                    CurveBy(Arg(0), Arg(1), Arg(2), Arg(3), Arg(4), Arg(5));
+                    _pen.CurveBy(Arg(0), Arg(1), Arg(2), Arg(3), Arg(4), Arg(5));
                     _sp = 0;
                     break;
                 case 30: // vhcurveto: dy1 dx2 dy2 dx3
-                    CurveBy(0, Arg(0), Arg(1), Arg(2), Arg(3), 0);
+                    _pen.CurveBy(0, Arg(0), Arg(1), Arg(2), Arg(3), 0);
                     _sp = 0;
                     break;
                 case 31: // hvcurveto: dx1 dx2 dy2 dy3
-                    CurveBy(Arg(0), 0, Arg(1), Arg(2), 0, Arg(3));
+                    _pen.CurveBy(Arg(0), 0, Arg(1), Arg(2), 0, Arg(3));
                     _sp = 0;
                     break;
 
                 case 9: // closepath: the current point stays where it is, as in FreeType
-                    ClosePath();
+                    _pen.ClosePath();
                     _sp = 0;
                     break;
 
@@ -124,13 +113,13 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
                     return;
 
                 case 14: // endchar
-                    ClosePath();
+                    _pen.ClosePath();
                     _sp = 0;
                     _ended = true;
                     return;
 
                 case 12:
-                    Need(code, i, 1);
+                    CharstringPen.Need(code, i, 1);
                     Escape(code[i++]);
                     break;
 
@@ -154,14 +143,14 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
                 double asb = Arg(0);
                 Seac = new Type2Charstring.SeacRequest(Arg(1) + _sbx - asb, Arg(2), (int)Arg(3), (int)Arg(4));
                 _sp = 0;
-                ClosePath();
+                _pen.ClosePath();
                 _ended = true;
                 break;
             }
 
             case 7: // sbw: sbx sby wx wy
                 _sbx = Arg(0);
-                _x = _sbx; _y = Arg(1);
+                _pen.X = _sbx; _pen.Y = Arg(1);
                 _width = Arg(2);
                 _sp = 0;
                 if (_widthOnly) _ended = true;
@@ -178,7 +167,7 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
             case 33: // setcurrentpoint
             {
                 double y = Pop(), x = Pop();
-                _x = x; _y = y;
+                _pen.X = x; _pen.Y = y;
                 break;
             }
 
@@ -207,23 +196,23 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
                 if (_flexPoints.Count >= 7)
                 {
                     var p = _flexPoints;
-                    EnsureOpen();
-                    _sink?.CubicTo(p[1].X, p[1].Y, p[2].X, p[2].Y, p[3].X, p[3].Y);
-                    _sink?.CubicTo(p[4].X, p[4].Y, p[5].X, p[5].Y, p[6].X, p[6].Y);
-                    _x = p[6].X; _y = p[6].Y;
+                    _pen.EnsureOpen();
+                    _pen.Sink?.CubicTo(p[1].X, p[1].Y, p[2].X, p[2].Y, p[3].X, p[3].Y);
+                    _pen.Sink?.CubicTo(p[4].X, p[4].Y, p[5].X, p[5].Y, p[6].X, p[6].Y);
+                    _pen.X = p[6].X; _pen.Y = p[6].Y;
                 }
                 _flex = false;
                 _flexPoints.Clear();
                 // pop gives x first, then y.
-                _results[_rp++] = _y;
-                _results[_rp++] = _x;
+                _results[_rp++] = _pen.Y;
+                _results[_rp++] = _pen.X;
                 break;
             case 1: // start of flex
                 _flex = true;
                 _flexPoints.Clear();
                 break;
             case 2: // a flex point: the current point after the last move
-                if (_flex && _flexPoints.Count < MaxFlexPoints) _flexPoints.Add((_x, _y));
+                if (_flex && _flexPoints.Count < MaxFlexPoints) _flexPoints.Add((_pen.X, _pen.Y));
                 break;
             case 3: // hint replacement: give back 3, so "pop callsubr" runs Subrs 3, which only returns
                 _results[_rp++] = 3;
@@ -247,47 +236,14 @@ internal sealed class Type1Charstring(IReadOnlyList<ReadOnlyMemory<byte>> subrs,
 
     private double Pop() => _sp > 0 ? _stack[--_sp] : throw new PdfFormatException("Charstring stack underflow.");
 
-    private static void Need(ReadOnlySpan<byte> code, int i, int count)
-    {
-        if (i + count > code.Length) throw new PdfFormatException("Charstring ends in the middle of a number.");
-    }
-
     private void MoveBy(double dx, double dy)
     {
-        _x += dx; _y += dy;
-        if (_flex) return; // inside flex a move only sets the next point
-        ClosePath();
-        _sink?.MoveTo(_x, _y);
-        _open = true;
-    }
-
-    private void LineBy(double dx, double dy)
-    {
-        EnsureOpen();
-        _x += dx; _y += dy;
-        _sink?.LineTo(_x, _y);
-    }
-
-    private void CurveBy(double dxa, double dya, double dxb, double dyb, double dxc, double dyc)
-    {
-        EnsureOpen();
-        double x1 = _x + dxa, y1 = _y + dya;
-        double x2 = x1 + dxb, y2 = y1 + dyb;
-        _x = x2 + dxc; _y = y2 + dyc;
-        _sink?.CubicTo(x1, y1, x2, y2, _x, _y);
-    }
-
-    private void EnsureOpen()
-    {
-        if (_open) return;
-        _sink?.MoveTo(_x, _y);
-        _open = true;
-    }
-
-    private void ClosePath()
-    {
-        if (!_open) return;
-        _sink?.Close();
-        _open = false;
+        if (_flex)
+        {
+            // Inside flex a move only sets the next point.
+            _pen.X += dx; _pen.Y += dy;
+            return;
+        }
+        _pen.MoveBy(dx, dy);
     }
 }

@@ -1,5 +1,3 @@
-using MotorPdf.Core.Content;
-
 namespace MotorPdf.Core.Tests;
 
 // Text state and text showing in the interpreter (9.3, 9.4, 9.7.4.3), with the boxes of FakeFont: at size 10

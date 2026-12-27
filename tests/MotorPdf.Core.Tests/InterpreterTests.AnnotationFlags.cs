@@ -1,5 +1,3 @@
-using MotorPdf.Core.Content;
-
 namespace MotorPdf.Core.Tests;
 
 // Annotation flags that change where or whether an appearance is drawn (12.5.3), and where the glyphs of a Type3

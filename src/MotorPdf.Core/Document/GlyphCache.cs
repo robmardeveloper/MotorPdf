@@ -74,27 +74,6 @@ internal sealed class GlyphOutline
 
     public bool IsEmpty => _verbs.Length == 0;
 
-    /// <summary>Replays the outline into a sink, transformed: the same arithmetic as <see cref="PdfPath.WriteTo"/>.</summary>
-    public void WriteTo(IPathSink sink, in Matrix m)
-    {
-        int p = 0;
-        foreach (var v in _verbs)
-        {
-            switch (v)
-            {
-                case PathVerb.MoveTo: { var (x, y) = m.Transform(_points[p], _points[p + 1]); sink.MoveTo(x, y); p += 2; break; }
-                case PathVerb.LineTo: { var (x, y) = m.Transform(_points[p], _points[p + 1]); sink.LineTo(x, y); p += 2; break; }
-                case PathVerb.CubicTo:
-                {
-                    var (x1, y1) = m.Transform(_points[p], _points[p + 1]);
-                    var (x2, y2) = m.Transform(_points[p + 2], _points[p + 3]);
-                    var (x3, y3) = m.Transform(_points[p + 4], _points[p + 5]);
-                    sink.CubicTo(x1, y1, x2, y2, x3, y3);
-                    p += 6;
-                    break;
-                }
-                default: sink.Close(); break;
-            }
-        }
-    }
+    /// <summary>Replays the outline into a sink, transformed, as <see cref="PdfPath.WriteTo"/> does.</summary>
+    public void WriteTo(IPathSink sink, in Matrix m) => PdfPath.Replay(_verbs, _points, sink, m);
 }

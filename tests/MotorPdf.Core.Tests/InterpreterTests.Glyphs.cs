@@ -1,5 +1,3 @@
-using MotorPdf.Core.Content;
-
 namespace MotorPdf.Core.Tests;
 
 // The glyph outlines kept by the document (GlyphCache): each glyph of each font is built once, and what is drawn
