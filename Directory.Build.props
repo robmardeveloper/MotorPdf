@@ -5,5 +5,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- The recommended set of .NET analyzers. Each rule left out is in .editorconfig and docs/DECISIONS.md. -->
     <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- The style and naming rules of .editorconfig are checked on every build, not only in the editor. IDE0005
+         (usings not needed) needs the XML documentation file. A member without a comment, or a comment that explains only
+         the parameters that need it, is not an error. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 </Project>

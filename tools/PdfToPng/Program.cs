@@ -2,7 +2,7 @@
 //
 // Draws one page (counting from 1) and writes it as a PNG. SCALE is pixels per point: 1 gives 72 pixels per inch.
 // It uses only the public API of MotorPdf, and it is the program published with NativeAOT to check the engine.
-// MOTORPDF_FUENTES_CJK, if set, gives the CJK font for PdfOpenOptions.CjkFontPath (see DESCARGAS.md).
+// MOTORPDF_CJK_FONTS, if set, gives the CJK font for PdfOpenOptions.CjkFontPath (see DOWNLOADS.md).
 using System.Globalization;
 using MotorPdf;
 using MotorPdf.PdfToPng;
@@ -30,7 +30,7 @@ try
     var document = PdfDocument.Open(args[0], new PdfOpenOptions
     {
         Password = args.Length > 4 ? args[4] : null,
-        CjkFontPath = Environment.GetEnvironmentVariable("MOTORPDF_FUENTES_CJK") is { Length: > 0 } cjk ? cjk : null,
+        CjkFontPath = Environment.GetEnvironmentVariable("MOTORPDF_CJK_FONTS") is { Length: > 0 } cjk ? cjk : null,
     });
     if (pageNumber > document.PageCount)
     {

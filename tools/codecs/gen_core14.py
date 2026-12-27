@@ -1,5 +1,5 @@
 # Generates StandardFontMetrics.g.cs in src/MotorPdf.Codecs/Fonts from the 14 Adobe Core14 AFM files.
-# Reads: Core14_AFMs.zip from Adobe (see DESCARGAS.md, folder core14-afm), unzipped, and pypdf 6.12.1 (pip package,
+# Reads: Core14_AFMs.zip from Adobe (see DOWNLOADS.md, folder core14-afm), unzipped, and pypdf 6.12.1 (pip package,
 # used only as a data source) for the Unicode values of the ZapfDingbats codes.
 # Run from the repository root:
 #   python -I tools/codecs/gen_core14.py src/MotorPdf.Codecs/Fonts <downloads>/core14-afm/x

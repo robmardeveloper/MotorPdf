@@ -32,7 +32,7 @@ jobs:
       - name: Run the native program
         shell: pwsh
         run: |
-          ./publish/pdftopng.exe tests/MotorPdf.Core.Tests/Fixtures/cifrado_aes_128.pdf 1 page.png 2
+          ./publish/pdftopng.exe tests/MotorPdf.Core.Tests/Fixtures/encrypted_aes_128.pdf 1 page.png 2
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $bytes = [System.IO.File]::ReadAllBytes('page.png')
           $signature = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)

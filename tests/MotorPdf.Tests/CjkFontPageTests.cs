@@ -5,7 +5,7 @@ namespace MotorPdf.Tests;
 /// <summary>
 /// A page per Adobe CJK collection with visible text in a font left out of the file (PdfOpenOptions.CjkFontPath). The
 /// text is written in UTF-16 with the collection's Uni*-UTF16-H CMap. Without the option nothing is drawn, as before.
-/// With Noto Sans CJK (MOTORPDF_FUENTES_CJK, see DESCARGAS.md) every page is drawn. The tests that need the font are
+/// With Noto Sans CJK (MOTORPDF_CJK_FONTS, see DOWNLOADS.md) every page is drawn. The tests that need the font are
 /// skipped without it. That the glyphs are the right characters is checked in CjkFontTests (Codecs).
 /// </summary>
 public sealed class CjkFontPageTests
@@ -21,13 +21,13 @@ public sealed class CjkFontPageTests
         { "KR", "UniAKR-UTF16-H", "한국어글자永가힣" },
     };
 
-    private const string Variable = "MOTORPDF_FUENTES_CJK";
+    private const string Variable = "MOTORPDF_CJK_FONTS";
 
     private static string NotoPath()
     {
         string? path = Environment.GetEnvironmentVariable(Variable);
         if (string.IsNullOrEmpty(path) || !(File.Exists(path) || Directory.Exists(path)))
-            Assert.Skip($"Skipped: Noto Sans CJK is not there. Set {Variable} to NotoSansCJK.ttc (see DESCARGAS.md).");
+            Assert.Skip($"Skipped: Noto Sans CJK is not there. Set {Variable} to NotoSansCJK.ttc (see DOWNLOADS.md).");
         return path;
     }
 

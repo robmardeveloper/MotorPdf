@@ -66,22 +66,22 @@ def pillow_cases(out):
     rgb = picture(W, H)
     grey = rgb.convert("L")
     cases = {
-        "jpx_gris.j2k": (grey, {"no_jp2": True}),
+        "jpx_gray.j2k": (grey, {"no_jp2": True}),
         "jpx_rgb.jp2": (rgb, {"mct": 1}),
-        "jpx_rgb_sin_mct.jp2": (rgb, {"mct": 0}),
+        "jpx_rgb_no_mct.jp2": (rgb, {"mct": 0}),
         "jpx_rgb_irreversible.jp2": (rgb, {"irreversible": True, "mct": 1}),
-        "jpx_gris_irreversible.j2k": (grey, {"irreversible": True, "no_jp2": True}),
+        "jpx_gray_irreversible.j2k": (grey, {"irreversible": True, "no_jp2": True}),
         "jpx_rlcp.jp2": (rgb, {"progression": "RLCP", "quality_mode": "rates", "quality_layers": [20, 8, 1]}),
         "jpx_rpcl.jp2": (rgb, {"progression": "RPCL", "precinct_size": (32, 32)}),
         "jpx_pcrl.jp2": (rgb, {"mct": 1, "progression": "PCRL", "precinct_size": (16, 16)}),
         "jpx_cprl.jp2": (rgb, {"progression": "CPRL", "precinct_size": (32, 32), "num_resolutions": 4}),
-        "jpx_capas.jp2": (rgb, {"mct": 1, "quality_mode": "rates", "quality_layers": [30, 10, 3]}),
-        "jpx_capas_irreversible.jp2": (rgb, {"irreversible": True, "mct": 1, "quality_mode": "rates", "quality_layers": [30, 10]}),
-        "jpx_teselas.jp2": (rgb, {"tile_size": (16, 16)}),
-        "jpx_teselas_desplazadas.j2k": (rgb, {"tile_size": (20, 12), "tile_offset": (3, 5), "offset": (7, 9), "no_jp2": True}),
-        "jpx_bloques_pequenos.jp2": (rgb, {"codeblock_size": (4, 8), "num_resolutions": 3}),
-        "jpx_sin_ondicula.jp2": (rgb, {"num_resolutions": 1}),
-        "jpx_gris_alfa.jp2": (with_alpha(grey.convert("RGB")).convert("LA"), {}),
+        "jpx_layers.jp2": (rgb, {"mct": 1, "quality_mode": "rates", "quality_layers": [30, 10, 3]}),
+        "jpx_layers_irreversible.jp2": (rgb, {"irreversible": True, "mct": 1, "quality_mode": "rates", "quality_layers": [30, 10]}),
+        "jpx_tiles.jp2": (rgb, {"tile_size": (16, 16)}),
+        "jpx_offset_tiles.j2k": (rgb, {"tile_size": (20, 12), "tile_offset": (3, 5), "offset": (7, 9), "no_jp2": True}),
+        "jpx_small_blocks.jp2": (rgb, {"codeblock_size": (4, 8), "num_resolutions": 3}),
+        "jpx_no_wavelet.jp2": (rgb, {"num_resolutions": 1}),
+        "jpx_gray_alpha.jp2": (with_alpha(grey.convert("RGB")).convert("LA"), {}),
         "jpx_rgba.jp2": (with_alpha(rgb), {"mct": 1}),
         "jpx_16bits.j2k": (deep(W, H), {"no_jp2": True}),
         "jpx_16bits_irreversible.j2k": (deep(W, H), {"no_jp2": True, "irreversible": True}),
@@ -98,7 +98,7 @@ def pillow_cases(out):
 
     # The same files decoded with wavelet levels left undone (the resolution reduction of ISO/IEC 15444-4).
     # Pillow 12.1 fails to reduce by 2 levels and to reduce files with an image offset, so only these are here.
-    for name, reduce in (("jpx_rgb.jp2", 1), ("jpx_teselas.jp2", 1), ("jpx_rgb_irreversible.jp2", 1)):
+    for name, reduce in (("jpx_rgb.jp2", 1), ("jpx_tiles.jp2", 1), ("jpx_rgb_irreversible.jp2", 1)):
         with open(os.path.join(out, name), "rb") as f:
             decoded = Image.open(io.BytesIO(f.read()))
         decoded.reduce = reduce
@@ -138,9 +138,9 @@ def crafted_cases(out):
     pclr = box(b"pclr", struct.pack(">HB", len(palette), 3) + bytes([7, 7, 7]) + b"".join(bytes(c) for c in palette))
     cmap = box(b"cmap", b"".join(struct.pack(">HBB", 0, 1, col) for col in range(3)))
     data = jp2(cs, W, H, 1, 8, [colr(16), pclr, cmap])
-    write(out, "jpx_paleta.jp2", data, b"".join(bytes(palette[v]) for v in index.tobytes()))
+    write(out, "jpx_palette.jp2", data, b"".join(bytes(palette[v]) for v in index.tobytes()))
     # The same file read as /Indexed in PDF gives the indexes themselves.
-    with open(os.path.join(out, "jpx_paleta_indices.raw"), "wb") as f:
+    with open(os.path.join(out, "jpx_palette_indices.raw"), "wb") as f:
         f.write(index.tobytes())
 
     # Channels stored blue, green, red: the channel definitions put them back in order.
@@ -148,7 +148,7 @@ def crafted_cases(out):
     bgr = Image.merge("RGB", (b, g, r))
     cs = encode(bgr, no_jp2=True, mct=0)
     cdef = box(b"cdef", struct.pack(">H", 3) + b"".join(struct.pack(">HHH", i, 0, 3 - i) for i in range(3)))
-    write(out, "jpx_canales_bgr.jp2", jp2(cs, W, H, 3, 8, [colr(16), cdef]), rgb.tobytes())
+    write(out, "jpx_bgr_channels.jp2", jp2(cs, W, H, 3, 8, [colr(16), cdef]), rgb.tobytes())
 
     # Colours premultiplied by their opacity (channel type 2): the decoder divides them back.
     rgba = with_alpha(rgb)
@@ -164,7 +164,7 @@ def crafted_cases(out):
     cs = encode(pre, no_jp2=True, mct=0)
     cdef = box(b"cdef", struct.pack(">H", 4) + b"".join(struct.pack(">HHH", i, 0, i + 1) for i in range(3))
                + struct.pack(">HHH", 3, 2, 0))
-    write(out, "jpx_premultiplicado.jp2", jp2(cs, W, H, 4, 8, [colr(16), cdef]), bytes(expected))
+    write(out, "jpx_premultiplied.jp2", jp2(cs, W, H, 4, 8, [colr(16), cdef]), bytes(expected))
 
     # sYCC: the file holds Y, Cb and Cr. The decoder turns them into RGB.
     ycc = Image.new("RGB", (W, H))
@@ -192,7 +192,7 @@ def crafted_cases(out):
     expected = bytearray(rgb.tobytes())
     for i in range(0, len(expected), 3):
         expected[i] = round(min(1, max(0, 80.0 * (expected[i] - 10) / 255 / 100)) * 255)
-    write(out, "jpx_lab_parametros.jp2", jp2(cs, W, H, 3, 8, [lab]), bytes(expected))
+    write(out, "jpx_lab_parameters.jp2", jp2(cs, W, H, 3, 8, [lab]), bytes(expected))
 
 
 def main(out):

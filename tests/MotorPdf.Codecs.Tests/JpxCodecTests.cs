@@ -33,16 +33,16 @@ public class JpxCodecTests
 
     [Theory]
     [InlineData("jpx_rgb.jp2")]
-    [InlineData("jpx_rgb_sin_mct.jp2")]
+    [InlineData("jpx_rgb_no_mct.jp2")]
     [InlineData("jpx_rlcp.jp2")]
     [InlineData("jpx_rpcl.jp2")]
     [InlineData("jpx_pcrl.jp2")]
     [InlineData("jpx_cprl.jp2")]
-    [InlineData("jpx_capas.jp2")]
-    [InlineData("jpx_teselas.jp2")]
-    [InlineData("jpx_teselas_desplazadas.j2k")]
-    [InlineData("jpx_bloques_pequenos.jp2")]
-    [InlineData("jpx_sin_ondicula.jp2")]
+    [InlineData("jpx_layers.jp2")]
+    [InlineData("jpx_tiles.jp2")]
+    [InlineData("jpx_offset_tiles.j2k")]
+    [InlineData("jpx_small_blocks.jp2")]
+    [InlineData("jpx_no_wavelet.jp2")]
     public void Reversible_colour_files_match_openjpeg_exactly(string file)
     {
         var image = Decode(file);
@@ -54,16 +54,16 @@ public class JpxCodecTests
     [Fact]
     public void A_bare_grey_codestream_matches_openjpeg_exactly()
     {
-        var image = Decode("jpx_gris.j2k");
+        var image = Decode("jpx_gray.j2k");
         Assert.Equal((W, H, 1, 8), (image.Width, image.Height, image.Components, image.BitsPerComponent));
         Assert.Equal(ImageColorHint.Gray, image.ColorHint);
-        Assert.Equal(Fixture("jpx_gris.raw"), image.Samples);
+        Assert.Equal(Fixture("jpx_gray.raw"), image.Samples);
     }
 
     [Theory]
     [InlineData("jpx_rgb_irreversible.jp2", 3)]
-    [InlineData("jpx_gris_irreversible.j2k", 1)]
-    [InlineData("jpx_capas_irreversible.jp2", 3)]
+    [InlineData("jpx_gray_irreversible.j2k", 1)]
+    [InlineData("jpx_layers_irreversible.jp2", 3)]
     public void Irreversible_files_are_within_a_step_of_openjpeg(string file, int components)
     {
         // The 9-7 wavelet works in floating point: OpenJPEG and this decoder may round a sample differently.
@@ -87,7 +87,7 @@ public class JpxCodecTests
 
     [Theory]
     [InlineData("jpx_rgb.jp2", 0)]
-    [InlineData("jpx_teselas.jp2", 0)]
+    [InlineData("jpx_tiles.jp2", 0)]
     [InlineData("jpx_rgb_irreversible.jp2", 1)]
     public void A_resolution_reduction_matches_openjpeg(string file, int tolerance)
     {
@@ -109,8 +109,8 @@ public class JpxCodecTests
     [Fact]
     public void A_reduction_over_the_wavelet_levels_is_refused()
     {
-        // jpx_sin_ondicula.jp2 has no wavelet level at all.
-        Assert.Throws<PdfFormatException>(() => JpxCodec.DecodeComponents(Fixture("jpx_sin_ondicula.jp2"), DecodeLimits.Default, reduce: 1));
+        // jpx_no_wavelet.jp2 has no wavelet level at all.
+        Assert.Throws<PdfFormatException>(() => JpxCodec.DecodeComponents(Fixture("jpx_no_wavelet.jp2"), DecodeLimits.Default, reduce: 1));
     }
 
     // ---------------------------------------------------------------- opacity
@@ -130,7 +130,7 @@ public class JpxCodecTests
 
     [Theory]
     [InlineData("jpx_rgba.jp2", 3)]
-    [InlineData("jpx_gris_alfa.jp2", 1)]
+    [InlineData("jpx_gray_alpha.jp2", 1)]
     public void SMaskInData_1_gives_the_opacity_channel_as_alpha(string file, int colours)
     {
         var image = Decode(file, TestResolver.Dict(("SMaskInData", TestResolver.Int(1))));
@@ -152,8 +152,8 @@ public class JpxCodecTests
     [Fact]
     public void Premultiplied_colours_are_divided_back()
     {
-        var image = Decode("jpx_premultiplicado.jp2", TestResolver.Dict(("SMaskInData", TestResolver.Int(1))));
-        var (colour, alpha) = Split(Fixture("jpx_premultiplicado.raw"), 3);
+        var image = Decode("jpx_premultiplied.jp2", TestResolver.Dict(("SMaskInData", TestResolver.Int(1))));
+        var (colour, alpha) = Split(Fixture("jpx_premultiplied.raw"), 3);
         Assert.Equal(alpha, image.Alpha);
         Assert.Equal(colour, image.Samples);
     }
@@ -163,26 +163,26 @@ public class JpxCodecTests
     [Fact]
     public void The_palette_turns_indexes_into_colours()
     {
-        var image = Decode("jpx_paleta.jp2");
+        var image = Decode("jpx_palette.jp2");
         Assert.Equal((3, 8), (image.Components, image.BitsPerComponent));
         Assert.Equal(ImageColorHint.Rgb, image.ColorHint);
-        Assert.Equal(Fixture("jpx_paleta.raw"), image.Samples);
+        Assert.Equal(Fixture("jpx_palette.raw"), image.Samples);
     }
 
     [Fact]
     public void An_Indexed_colour_space_in_the_pdf_keeps_the_indexes()
     {
         var space = new PdfArray([PdfName.Get("Indexed"), PdfName.Get("DeviceRGB"), TestResolver.Int(11), new PdfString(new byte[36])]);
-        var image = Decode("jpx_paleta.jp2", TestResolver.Dict(("ColorSpace", space)));
+        var image = Decode("jpx_palette.jp2", TestResolver.Dict(("ColorSpace", space)));
         Assert.Equal((1, 8), (image.Components, image.BitsPerComponent));
         Assert.Null(image.ColorHint);
-        Assert.Equal(Fixture("jpx_paleta_indices.raw"), image.Samples);
+        Assert.Equal(Fixture("jpx_palette_indices.raw"), image.Samples);
     }
 
     [Fact]
     public void Channel_definitions_put_the_colours_in_order()
     {
-        Assert.Equal(Fixture("jpx_canales_bgr.raw"), Decode("jpx_canales_bgr.jp2").Samples);
+        Assert.Equal(Fixture("jpx_bgr_channels.raw"), Decode("jpx_bgr_channels.jp2").Samples);
     }
 
     [Fact]
@@ -215,9 +215,9 @@ public class JpxCodecTests
     public void Cielab_with_its_own_parameters_moves_l_and_gives_its_range_and_white()
     {
         // rl 80, ol 10, ra 150, oa 100, rb 180, ob 60, illuminant D65.
-        var image = Decode("jpx_lab_parametros.jp2");
+        var image = Decode("jpx_lab_parameters.jp2");
         Assert.Equal(ImageColorHint.Lab, image.ColorHint);
-        Assert.Equal(Fixture("jpx_lab_parametros.raw"), image.Samples);
+        Assert.Equal(Fixture("jpx_lab_parameters.raw"), image.Samples);
         Assert.Equal([0.9505, 1, 1.089], image.LabWhitePoint!);
         Close([-150 * 100 / 255.0, 150 * 155 / 255.0, -180 * 60 / 255.0, 180 * 195 / 255.0], image.LabRange);
     }
@@ -234,7 +234,7 @@ public class JpxCodecTests
     [Fact]
     public void A_truncated_file_still_gives_an_image()
     {
-        var data = Fixture("jpx_capas.jp2");
+        var data = Fixture("jpx_layers.jp2");
         var image = new JpxCodec().Decode(data.AsSpan(0, data.Length * 2 / 3), null, PdfDictionary.Empty, new TestResolver());
         Assert.Equal((W, H, 3), (image.Width, image.Height, image.Components));
     }

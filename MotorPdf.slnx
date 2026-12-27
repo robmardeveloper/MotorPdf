@@ -13,9 +13,9 @@
     <Project Path="tests/MotorPdf.Tests/MotorPdf.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
-    <Project Path="tools/Adaptador/Adaptador.csproj" />
+    <Project Path="tools/CompareAdapter/CompareAdapter.csproj" />
     <Project Path="tools/PdfToPng/PdfToPng.csproj" />
-    <Project Path="tools/Rendimiento/Rendimiento.csproj" />
-    <Project Path="tools/Robustez/Robustez.csproj" />
+    <Project Path="tools/Benchmark/Benchmark.csproj" />
+    <Project Path="tools/Fuzz/Fuzz.csproj" />
   </Folder>
 </Solution>

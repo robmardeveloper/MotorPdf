@@ -14,7 +14,7 @@ public sealed class PdfDocumentTests
     [Fact]
     public void Path_stream_and_memory_open_the_same_document()
     {
-        string path = FixturePath("cifrado_aes_128.pdf");
+        string path = FixturePath("encrypted_aes_128.pdf");
         using var stream = File.OpenRead(path);
         var documents = new[]
         {
@@ -55,15 +55,15 @@ public sealed class PdfDocumentTests
     }
 
     [Theory]
-    [InlineData("cifrado_claves_rc4_40.pdf")]
-    [InlineData("cifrado_claves_aes_256.pdf")]
+    [InlineData("encrypted_passwords_rc4_40.pdf")]
+    [InlineData("encrypted_passwords_aes_256.pdf")]
     public void The_password_comes_in_the_open_options(string name)
     {
         string path = FixturePath(name);
         var e = Assert.Throws<PdfEncryptionException>(() => PdfDocument.Open(path));
         Assert.Contains("needs a password", e.Message);
 
-        foreach (var password in new[] { "usuario", "propietario" })
+        foreach (var password in new[] { "user", "owner" })
         {
             var document = PdfDocument.Open(path, new PdfOpenOptions { Password = password });
             Assert.Equal(FixtureColour, Pixel(document.RenderPage(0), 10, 10));
@@ -74,13 +74,13 @@ public sealed class PdfDocumentTests
     public void A_certificate_and_its_private_key_apart_come_in_the_open_options()
     {
         // X25519: .NET cannot keep the key in the certificate, so it goes in PrivateKeyPkcs8, as its documentation shows.
-        string path = FixturePath("clave_publica_x25519.pdf");
+        string path = FixturePath("public_key_x25519.pdf");
         using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(
-            FixturePath("clave_publica_x25519.crt"));
+            FixturePath("public_key_x25519.crt"));
         var e = Assert.Throws<PdfEncryptionException>(() => PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate }));
         Assert.Contains("PrivateKeyPkcs8", e.Message);
 
-        string pem = File.ReadAllText(FixturePath("clave_publica_x25519.key"));
+        string pem = File.ReadAllText(FixturePath("public_key_x25519.key"));
         byte[] pkcs8 = Convert.FromBase64String(pem[System.Security.Cryptography.PemEncoding.Find(pem).Base64Data]);
         var document = PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPkcs8 = pkcs8 });
         var page = document.RenderPage(0);
@@ -90,28 +90,28 @@ public sealed class PdfDocumentTests
     [Fact]
     public void A_private_key_in_pem_comes_in_the_open_options_with_its_own_password()
     {
-        string path = FixturePath("clave_publica_aes_256.pdf");
+        string path = FixturePath("public_key_aes_256.pdf");
         using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(
-            FixturePath("clave_publica_rsa.crt"));
+            FixturePath("public_key_rsa.crt"));
         using var rsa = System.Security.Cryptography.RSA.Create();
-        rsa.ImportFromPem(File.ReadAllText(FixturePath("clave_publica_rsa.key")));
-        string pem = rsa.ExportEncryptedPkcs8PrivateKeyPem("secreta", new System.Security.Cryptography.PbeParameters(
+        rsa.ImportFromPem(File.ReadAllText(FixturePath("public_key_rsa.key")));
+        string pem = rsa.ExportEncryptedPkcs8PrivateKeyPem("secret", new System.Security.Cryptography.PbeParameters(
             System.Security.Cryptography.PbeEncryptionAlgorithm.Aes256Cbc, System.Security.Cryptography.HashAlgorithmName.SHA256, 2048));
 
-        var document = PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPem = pem, PrivateKeyPassword = "secreta" });
+        var document = PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPem = pem, PrivateKeyPassword = "secret" });
         var page = document.RenderPage(0);
         Assert.Equal(FixtureColour, Pixel(page, 10, page.Height - 10)); // the rectangle at the bottom left
 
         // The password of the PDF does not decrypt the key: each one goes in its own option.
         var e = Assert.Throws<PdfEncryptionException>(() =>
-            PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPem = pem, Password = "secreta" }));
+            PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPem = pem, Password = "secret" }));
         Assert.Contains("PrivateKeyPassword", e.Message);
         Assert.Throws<PdfEncryptionException>(() =>
             PdfDocument.Open(path, new PdfOpenOptions { Certificate = certificate, PrivateKeyPem = pem, PrivateKeyPassword = "otra" }));
 
         Assert.Throws<ArgumentException>(() => PdfDocument.Open(path, new PdfOpenOptions
         {
-            Certificate = certificate, PrivateKeyPem = pem, PrivateKeyPassword = "secreta", PrivateKeyPkcs8 = [1, 2, 3],
+            Certificate = certificate, PrivateKeyPem = pem, PrivateKeyPassword = "secret", PrivateKeyPkcs8 = [1, 2, 3],
         }));
     }
 
@@ -121,14 +121,14 @@ public sealed class PdfDocumentTests
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"), cancellationToken: cancelled.Token));
+            PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"), cancellationToken: cancelled.Token));
     }
 
     [Fact]
     public void The_token_of_open_does_not_stay_with_the_document()
     {
         using var source = new CancellationTokenSource();
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"), cancellationToken: source.Token);
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"), cancellationToken: source.Token);
         source.Cancel();
         Assert.Equal(FixtureColour, Pixel(document.RenderPage(0), 100, 50));
     }
@@ -168,7 +168,7 @@ public sealed class PdfDocumentTests
     [InlineData(1.0, 1, 1, 1)]
     public void Pixel_size_follows_the_scale_or_the_long_side(double scale, int? longSide, int width, int height)
     {
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"));
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"));
         var options = new RenderOptions { Scale = scale, LongSide = longSide };
         var size = document.GetPixelSize(0, options);
         Assert.Equal(new PixelSize(width, height), size);
@@ -220,7 +220,7 @@ public sealed class PdfDocumentTests
     [InlineData(1.0, 0)]
     public void Options_out_of_range_are_rejected(double scale, int? longSide)
     {
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"));
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"));
         Assert.Throws<ArgumentOutOfRangeException>(() => document.RenderPage(0, new RenderOptions { Scale = scale, LongSide = longSide }));
     }
 
@@ -229,7 +229,7 @@ public sealed class PdfDocumentTests
     [InlineData(1)]
     public void Pages_out_of_range_are_rejected(int index)
     {
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"));
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"));
         Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPageSize(index));
         Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPixelSize(index));
         Assert.Throws<ArgumentOutOfRangeException>(() => document.RenderPage(index));
@@ -427,7 +427,7 @@ public sealed class PdfDocumentTests
     [Fact]
     public void A_buffer_that_is_too_small_is_rejected()
     {
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"));
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"));
         var buffer = new byte[document.GetPixelSize(0).ByteCount - 1];
         Assert.Throws<ArgumentException>(() => document.RenderPage(0, null, buffer));
     }
@@ -436,7 +436,7 @@ public sealed class PdfDocumentTests
     public void A_page_bigger_than_the_pixel_limit_is_refused()
     {
         var options = new PdfOpenOptions { Limits = DecodeLimits.Default with { MaxImagePixels = 20_000 } };
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"), options);
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"), options);
         Assert.Equal(200, document.RenderPage(0).Width);
         Assert.Throws<PdfLimitException>(() => document.RenderPage(0, new RenderOptions { Scale = 2 }));
         Assert.Throws<PdfLimitException>(() => document.RenderPage(0, new RenderOptions { Scale = 1e12 }));
@@ -445,7 +445,7 @@ public sealed class PdfDocumentTests
     [Fact]
     public void A_cancelled_token_stops_rendering_and_the_document_still_works()
     {
-        var document = PdfDocument.Open(FixturePath("cifrado_aes_128.pdf"));
+        var document = PdfDocument.Open(FixturePath("encrypted_aes_128.pdf"));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() => document.RenderPage(0, null, cancelled.Token));
@@ -496,8 +496,8 @@ public sealed class PdfDocumentTests
     {
         // Left: the JPX file with its own Lab parameters and no /ColorSpace. Right: the samples the decoder must give,
         // uncompressed, with the PDF /Lab space those parameters mean (white D65, a* and b* ranges from ra, oa, rb, ob).
-        var jpx = File.ReadAllBytes(FixturePath("jpx_lab_parametros.jp2"));
-        var raw = File.ReadAllBytes(FixturePath("jpx_lab_parametros.raw"));
+        var jpx = File.ReadAllBytes(FixturePath("jpx_lab_parameters.jp2"));
+        var raw = File.ReadAllBytes(FixturePath("jpx_lab_parameters.raw"));
         string jpxImage = "<< /Type /XObject /Subtype /Image /Width 45 /Height 29"
             + $" /Filter [/ASCIIHexDecode /JPXDecode] /Length {jpx.Length * 2 + 1} >>\nstream\n"
             + Convert.ToHexString(jpx) + ">\nendstream";
@@ -551,7 +551,7 @@ public sealed class PdfDocumentTests
         int font = 3 + 2 * colours.Length, image = font + 1;
         var pages = colours.Select(_ =>
             $"/MediaBox [0 0 80 40] /Resources << /Font << /F1 {font} 0 R >> /XObject << /Im1 {image} 0 R >> >>").ToArray();
-        var contents = colours.Select(c => $"{c} rg BT /F1 14 Tf 4 22 Td (Hola) Tj ET q 30 0 0 30 46 4 cm /Im1 Do Q").ToArray();
+        var contents = colours.Select(c => $"{c} rg BT /F1 14 Tf 4 22 Td (Hello) Tj ET q 30 0 0 30 46 4 cm /Im1 Do Q").ToArray();
         var data = Pdf.Pages(pages, contents,
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
             "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 26 >>\nstream\nFF0000 00FF00 0000FF FFFFFF>\nendstream");
@@ -571,8 +571,8 @@ public sealed class PdfDocumentTests
     }
 
     [Theory]
-    [InlineData("cifrado_rc4_128.pdf")]
-    [InlineData("cifrado_aes_256.pdf")]
+    [InlineData("encrypted_rc4_128.pdf")]
+    [InlineData("encrypted_aes_256.pdf")]
     public void An_encrypted_page_drawn_by_many_threads_at_once_is_decrypted_once(string name)
     {
         var document = PdfDocument.Open(FixturePath(name));

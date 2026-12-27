@@ -9,7 +9,7 @@ namespace MotorPdf.Core.Tests;
 
 /// <summary>
 /// The public-key security handler (ISO 32000-2, 7.6.5). The files of the first part were written by pyHanko
-/// (tools/fixtures/clave_publica.py), the others here, with the CMS envelopes made by the Microsoft package and
+/// (tools/fixtures/public_key.py), the others here, with the CMS envelopes made by the Microsoft package and
 /// not by the engine. pyHanko does not write compressed points nor writers with a static key, and neither does the
 /// Microsoft package, so those envelopes are written field by field with System.Formats.Asn1.
 /// </summary>
@@ -25,14 +25,14 @@ public class PublicKeyEncryptionTests
     [InlineData("aes_256")]     // adbe.pkcs7.s5, V5: AESV3, the key hashed with SHA-256
     [InlineData("aes_256_mac")] // with an ISO 32004 MAC, which is not checked
     [InlineData("oaep")]        // the envelope key encrypted with RSAES-OAEP
-    [InlineData("dos")]         // two recipients: the certificate is the second one
-    [InlineData("metadatos")]   // EncryptMetadata false: four 0xFF bytes in the key hash
+    [InlineData("two")]         // two recipients: the certificate is the second one
+    [InlineData("metadata")]   // EncryptMetadata false: four 0xFF bytes in the key hash
     public void Files_from_another_writer_open_with_the_certificate(string name)
     {
         using var certificate = Certificate("rsa");
-        var doc = Engine.Open(Fixture($"clave_publica_{name}.pdf"), certificate);
+        var doc = Engine.Open(Fixture($"public_key_{name}.pdf"), certificate);
         Assert.True(doc.File.IsEncrypted);
-        Assert.Equal("Prueba cifrada", Title(doc));
+        Assert.Equal("Encrypted test", Title(doc));
         Assert.Contains("0.2 0.4 0.6 rg", Contents(doc));
         // pyHanko writes its own XMP packet in place of ours: plain text either way.
         Assert.StartsWith("<?xpacket begin=", Metadata(doc));
@@ -41,7 +41,7 @@ public class PublicKeyEncryptionTests
     [Fact]
     public void Without_a_certificate_it_says_one_is_needed()
     {
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("clave_publica_aes_256.pdf"), password: "usuario"));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("public_key_aes_256.pdf"), password: "user"));
         Assert.Contains("certificates", e.Message);
     }
 
@@ -50,17 +50,17 @@ public class PublicKeyEncryptionTests
     [InlineData("aes_256")]
     public void A_certificate_that_is_not_a_recipient_does_not_open_it(string name)
     {
-        using var other = Certificate("otro");
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"clave_publica_{name}.pdf"), other));
+        using var other = Certificate("other");
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"public_key_{name}.pdf"), other));
         Assert.Contains("does not open", e.Message);
     }
 
     [Fact]
     public void The_right_certificate_without_its_private_key_does_not_open_it()
     {
-        using var publicOnly = X509CertificateLoader.LoadCertificateFromFile(FixturePath("clave_publica_rsa.crt"));
+        using var publicOnly = X509CertificateLoader.LoadCertificateFromFile(FixturePath("public_key_rsa.crt"));
         Assert.False(publicOnly.HasPrivateKey);
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("clave_publica_aes_256.pdf"), publicOnly));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("public_key_aes_256.pdf"), publicOnly));
         Assert.Contains("does not open", e.Message);
     }
 
@@ -74,8 +74,8 @@ public class PublicKeyEncryptionTests
     public void Elliptic_curve_recipients_open_with_their_certificate(string file, string certificate)
     {
         using var key = Certificate(certificate);
-        var doc = Engine.Open(Fixture($"clave_publica_{file}.pdf"), key);
-        Assert.Equal("Prueba cifrada", Title(doc));
+        var doc = Engine.Open(Fixture($"public_key_{file}.pdf"), key);
+        Assert.Equal("Encrypted test", Title(doc));
         Assert.Contains("0.2 0.4 0.6 rg", Contents(doc));
         Assert.StartsWith("<?xpacket begin=", Metadata(doc));
     }
@@ -86,15 +86,15 @@ public class PublicKeyEncryptionTests
     public void An_elliptic_curve_certificate_that_is_not_a_recipient_does_not_open_it(string file)
     {
         using var curve = Certificate("ec");
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"clave_publica_{file}.pdf"), curve));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"public_key_{file}.pdf"), curve));
         Assert.Contains("does not open", e.Message);
     }
 
     [Fact]
     public void An_elliptic_curve_certificate_without_its_private_key_does_not_open_it()
     {
-        using var publicOnly = X509CertificateLoader.LoadCertificateFromFile(FixturePath("clave_publica_ec.crt"));
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("clave_publica_ec.pdf"), publicOnly));
+        using var publicOnly = X509CertificateLoader.LoadCertificateFromFile(FixturePath("public_key_ec.crt"));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("public_key_ec.pdf"), publicOnly));
         Assert.Contains("does not open", e.Message);
     }
 
@@ -108,8 +108,8 @@ public class PublicKeyEncryptionTests
         using var certificate = PublicCertificate(name);
         byte[] pkcs8 = Pkcs8(name), copy = [.. pkcs8];
         string file = name == "rsa" ? "aes_256" : name;
-        var doc = Engine.Open(Fixture($"clave_publica_{file}.pdf"), certificate, pkcs8);
-        Assert.Equal("Prueba cifrada", Title(doc));
+        var doc = Engine.Open(Fixture($"public_key_{file}.pdf"), certificate, pkcs8);
+        Assert.Equal("Encrypted test", Title(doc));
         Assert.Contains("0.2 0.4 0.6 rg", Contents(doc));
         Assert.Equal(copy, pkcs8); // the caller's array is only read
     }
@@ -117,13 +117,13 @@ public class PublicKeyEncryptionTests
     [Theory]
     [InlineData("x25519", "x448")]   // another kind of key
     [InlineData("ec", "ec_p384")]    // another curve
-    [InlineData("rsa", "otro")]      // another RSA key: it would not open the file, and is refused before
+    [InlineData("rsa", "other")]      // another RSA key: it would not open the file, and is refused before
     [InlineData("x25519", "ec")]
     public void A_private_key_that_is_not_the_one_of_the_certificate_is_refused(string name, string key)
     {
         using var certificate = PublicCertificate(name);
         string file = name == "rsa" ? "aes_256" : name;
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"clave_publica_{file}.pdf"), certificate, Pkcs8(key)));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"public_key_{file}.pdf"), certificate, Pkcs8(key)));
         Assert.Equal("the private key does not open the file: it is not the key of the certificate", e.Message);
     }
 
@@ -132,9 +132,9 @@ public class PublicKeyEncryptionTests
     {
         using var certificate = PublicCertificate("x25519");
         byte[] x25519 = Pkcs8("x25519");
-        foreach (var bad in new[] { Array.Empty<byte>(), "hola"u8.ToArray(), x25519[..^1], x25519[..20] })
+        foreach (var bad in new[] { Array.Empty<byte>(), "hello"u8.ToArray(), x25519[..^1], x25519[..20] })
         {
-            var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("clave_publica_x25519.pdf"), certificate, bad));
+            var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("public_key_x25519.pdf"), certificate, bad));
             Assert.Contains("not the key of the certificate", e.Message);
         }
     }
@@ -146,7 +146,7 @@ public class PublicKeyEncryptionTests
     {
         // .NET cannot load an X25519 or X448 private key into a certificate, so the certificate goes alone.
         using var certificate = PublicCertificate(name);
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"clave_publica_{name}.pdf"), certificate));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture($"public_key_{name}.pdf"), certificate));
         Assert.Contains("PrivateKeyPkcs8", e.Message);
     }
 
@@ -156,17 +156,17 @@ public class PublicKeyEncryptionTests
         // The X448 file has only an X448 recipient: the X25519 certificate and its own key are not among them.
         using var certificate = PublicCertificate("x25519");
         var e = Assert.Throws<PdfEncryptionException>(() =>
-            Engine.Open(Fixture("clave_publica_x448.pdf"), certificate, Pkcs8("x25519")));
+            Engine.Open(Fixture("public_key_x448.pdf"), certificate, Pkcs8("x25519")));
         Assert.Contains("does not open", e.Message);
     }
 
     private static X509Certificate2 PublicCertificate(string name) =>
-        X509CertificateLoader.LoadCertificateFromFile(FixturePath($"clave_publica_{name}.crt"));
+        X509CertificateLoader.LoadCertificateFromFile(FixturePath($"public_key_{name}.crt"));
 
     /// <summary>The key file in DER, the way the documentation of PrivateKeyPkcs8 shows.</summary>
     private static byte[] Pkcs8(string name)
     {
-        string pem = File.ReadAllText(FixturePath($"clave_publica_{name}.key"));
+        string pem = File.ReadAllText(FixturePath($"public_key_{name}.key"));
         return Convert.FromBase64String(pem[PemEncoding.Find(pem).Base64Data]);
     }
 
@@ -202,7 +202,7 @@ public class PublicKeyEncryptionTests
     public void A_certificate_does_not_get_in_the_way_of_a_password_file()
     {
         using var certificate = Certificate("rsa");
-        Assert.Equal("Prueba cifrada", Title(Engine.Open(Fixture("cifrado_aes_256.pdf"), certificate)));
+        Assert.Equal("Encrypted test", Title(Engine.Open(Fixture("encrypted_aes_256.pdf"), certificate)));
     }
 
     // ---------------------------------------------------------------- envelopes made by System.Security.Cryptography.Pkcs
@@ -221,10 +221,10 @@ public class PublicKeyEncryptionTests
     [MemberData(nameof(ContentAlgorithms))]
     public void Every_content_cipher_of_the_envelope_opens(string oid, int keyLength)
     {
-        using var certificate = NewCertificate("contenido");
+        using var certificate = NewCertificate("content");
         var recipient = new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, certificate);
         var envelope = Envelope(Seed, recipient, keyLength == 0 ? new AlgorithmIdentifier(new Oid(oid)) : new AlgorithmIdentifier(new Oid(oid), keyLength));
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), certificate)));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), certificate)));
     }
 
     [Theory]
@@ -237,7 +237,7 @@ public class PublicKeyEncryptionTests
         using var certificate = NewCertificate("oaep");
         var padding = RSAEncryptionPadding.CreateOaep(new HashAlgorithmName(hash));
         var envelope = Envelope(Seed, new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, certificate, padding));
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), certificate)));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), certificate)));
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public class PublicKeyEncryptionTests
     {
         using var certificate = NewCertificate("ski");
         var envelope = Envelope(Seed, new CmsRecipient(SubjectIdentifierType.SubjectKeyIdentifier, certificate));
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), certificate)));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), certificate)));
     }
 
     [Fact]
@@ -253,38 +253,38 @@ public class PublicKeyEncryptionTests
     {
         // Two envelopes for two certificates. Both open the file, because the key is the hash of the seed and both
         // strings, in order. A key made from the matching string alone would garble the title.
-        using var first = NewCertificate("primero");
-        using var second = NewCertificate("segundo");
+        using var first = NewCertificate("first");
+        using var second = NewCertificate("second");
         byte[][] envelopes =
         [
             Envelope(Seed, new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, first)),
             Envelope(Seed, new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, second)),
         ];
         var file = PubSecFile(envelopes);
-        Assert.Equal("Hola", Title(Engine.Open(file, first)));
-        Assert.Equal("Hola", Title(Engine.Open(file, second)));
+        Assert.Equal("Hello", Title(Engine.Open(file, first)));
+        Assert.Equal("Hello", Title(Engine.Open(file, second)));
     }
 
     [Fact]
     public void One_envelope_for_several_certificates_opens_with_each()
     {
-        using var first = NewCertificate("uno");
-        using var second = NewCertificate("dos");
+        using var first = NewCertificate("one");
+        using var second = NewCertificate("two");
         var envelope = Envelope(Seed, new CmsRecipientCollection
         {
             new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, first),
             new CmsRecipient(SubjectIdentifierType.SubjectKeyIdentifier, second),
         });
         var file = PubSecFile([envelope]);
-        Assert.Equal("Hola", Title(Engine.Open(file, first)));
-        Assert.Equal("Hola", Title(Engine.Open(file, second)));
+        Assert.Equal("Hello", Title(Engine.Open(file, first)));
+        Assert.Equal("Hello", Title(Engine.Open(file, second)));
     }
 
     [Fact]
     public void A_certificate_with_the_same_name_but_another_key_does_not_open_it()
     {
-        using var certificate = NewCertificate("gemelo");
-        using var twin = NewCertificate("gemelo");
+        using var certificate = NewCertificate("twin");
+        using var twin = NewCertificate("twin");
         var file = PubSecFile([Envelope(Seed, new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, certificate))]);
         var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(file, twin));
         Assert.Contains("does not open", e.Message);
@@ -293,7 +293,7 @@ public class PublicKeyEncryptionTests
     [Fact]
     public void A_cut_envelope_is_an_error()
     {
-        using var certificate = NewCertificate("roto");
+        using var certificate = NewCertificate("broken");
         var envelope = Envelope(Seed, new CmsRecipient(SubjectIdentifierType.IssuerAndSerialNumber, certificate));
         Assert.Throws<PdfEncryptionException>(() => Engine.Open(PubSecFile([envelope[..40]]), certificate));
         Assert.Throws<PdfEncryptionException>(() => Engine.Open(PubSecFile([envelope[..^20]]), certificate));
@@ -330,7 +330,7 @@ public class PublicKeyEncryptionTests
     [MemberData(nameof(Curves))]
     public void An_ephemeral_key_in_a_compressed_point_opens(string name)
     {
-        using var recipient = NewEcCertificate("comprimido", ECCurve.CreateFromFriendlyName(name), out _);
+        using var recipient = NewEcCertificate("compressed", ECCurve.CreateFromFriendlyName(name), out _);
         using var writer = ECDiffieHellman.Create(ECCurve.CreateFromFriendlyName(name));
         var q = writer.ExportParameters(false).Q;
         byte[] compressed = [(byte)(2 | (q.Y![^1] & 1)), .. q.X!];
@@ -346,7 +346,7 @@ public class PublicKeyEncryptionTests
                 w.WriteBitString(compressed);
             }
         });
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), recipient)));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), recipient)));
     }
 
     [Theory]
@@ -354,7 +354,7 @@ public class PublicKeyEncryptionTests
     public void A_damaged_point_off_the_curve_is_an_encryption_error(string name)
     {
         // On Windows .NET throws PlatformNotSupportedException for a point that is not on the curve.
-        using var recipient = NewEcCertificate("roto", ECCurve.CreateFromFriendlyName(name), out _);
+        using var recipient = NewEcCertificate("broken", ECCurve.CreateFromFriendlyName(name), out _);
         using var writer = ECDiffieHellman.Create(ECCurve.CreateFromFriendlyName(name));
         var q = writer.ExportParameters(false).Q;
         byte[] damaged = [0x04, .. q.X!, .. q.Y!];
@@ -381,22 +381,22 @@ public class PublicKeyEncryptionTests
     public void A_writer_with_a_static_key_opens_with_its_certificate_in_the_envelope(bool byKeyIdentifier)
     {
         var curve = ECCurve.NamedCurves.nistP256;
-        using var recipient = NewEcCertificate("destino", curve, out _);
-        using var writerCertificate = NewEcCertificate("emisor", curve, out var writerKey);
+        using var recipient = NewEcCertificate("recipient", curve, out _);
+        using var writerCertificate = NewEcCertificate("sender", curve, out var writerKey);
         using var writer = ECDiffieHellman.Create(writerKey);
         var envelope = KeyAgreeEnvelope(recipient, EcSecret(writer, recipient),
             w => WriteCertificateId(w, writerCertificate, byKeyIdentifier), writerCertificate);
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), recipient)));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), recipient)));
     }
 
     [Fact]
     public void A_writer_with_a_static_key_whose_certificate_is_missing_is_named_in_the_error()
     {
         var curve = ECCurve.NamedCurves.nistP256;
-        using var recipient = NewEcCertificate("destino", curve, out _);
-        using var writerCertificate = NewEcCertificate("emisor", curve, out var writerKey);
+        using var recipient = NewEcCertificate("recipient", curve, out _);
+        using var writerCertificate = NewEcCertificate("sender", curve, out var writerKey);
         using var writer = ECDiffieHellman.Create(writerKey);
-        using var other = NewEcCertificate("otro", curve, out _);
+        using var other = NewEcCertificate("other", curve, out _);
         // Another certificate in the envelope, not the writer's
         var envelope = KeyAgreeEnvelope(recipient, EcSecret(writer, recipient),
             w => WriteCertificateId(w, writerCertificate, byKeyIdentifier: false), other);
@@ -411,16 +411,16 @@ public class PublicKeyEncryptionTests
         byte[] writerKey = RandomNumberGenerator.GetBytes(32);
         // A certificate for the writer's X25519 key, signed by an RSA key: .NET cannot sign with X25519.
         using var issuer = RSA.Create(2048);
-        var request = new CertificateRequest(new X500DistinguishedName("CN=MotorPdf prueba emisor x25519"),
+        var request = new CertificateRequest(new X500DistinguishedName("CN=MotorPdf test sender x25519"),
             new PublicKey(new Oid("1.3.101.110"), null, new AsnEncodedData(Montgomery.PublicKey(writerKey))),
             HashAlgorithmName.SHA256);
-        using var writerCertificate = request.Create(new X500DistinguishedName("CN=MotorPdf prueba emisora"),
+        using var writerCertificate = request.Create(new X500DistinguishedName("CN=MotorPdf test sender"),
             X509SignatureGenerator.CreateForRSA(issuer, RSASignaturePadding.Pkcs1),
             DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30), [1, 2, 3]);
         var secret = Montgomery.X25519(writerKey, recipient.PublicKey.EncodedKeyValue.RawData);
         var envelope = KeyAgreeEnvelope(recipient, secret,
             w => WriteCertificateId(w, writerCertificate, byKeyIdentifier: false), writerCertificate);
-        Assert.Equal("Hola", Title(Engine.Open(PubSecFile([envelope]), recipient, Pkcs8("x25519"))));
+        Assert.Equal("Hello", Title(Engine.Open(PubSecFile([envelope]), recipient, Pkcs8("x25519"))));
     }
 
     /// <summary>
@@ -431,7 +431,7 @@ public class PublicKeyEncryptionTests
     {
         using var ecdsa = ECDsa.Create(curve);
         key = ecdsa.ExportParameters(includePrivateParameters: true);
-        var request = new CertificateRequest($"CN=MotorPdf prueba {name}", ecdsa, HashAlgorithmName.SHA256);
+        var request = new CertificateRequest($"CN=MotorPdf test {name}", ecdsa, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyAgreement | X509KeyUsageFlags.DigitalSignature, critical: true));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, critical: false));
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
@@ -576,7 +576,7 @@ public class PublicKeyEncryptionTests
     private static X509Certificate2 NewCertificate(string name)
     {
         using var key = RSA.Create(2048);
-        var request = new CertificateRequest($"CN=MotorPdf prueba {name}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest($"CN=MotorPdf test {name}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyEncipherment, critical: true));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, critical: false));
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
@@ -604,7 +604,7 @@ public class PublicKeyEncryptionTests
         pdf.Object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
         pdf.Object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 20 20] /Contents 4 0 R >>");
         pdf.Stream(4, $"<< /Length {content.Length} >>", content);
-        pdf.Object(5, $"<< /Title {Hex(Encrypt("Hola"u8.ToArray()))} >>");
+        pdf.Object(5, $"<< /Title {Hex(Encrypt("Hello"u8.ToArray()))} >>");
         pdf.Object(6, "<< /Filter /Adobe.PubSec /SubFilter /adbe.pkcs7.s5 /V 5 /Length 256"
             + $" /CF << /DefaultCryptFilter << /CFM /AESV3 /AuthEvent /DocOpen /Recipients [{string.Join(" ", recipients.Select(Hex))}] >> >>"
             + " /StmF /DefaultCryptFilter /StrF /DefaultCryptFilter >>");
@@ -616,9 +616,9 @@ public class PublicKeyEncryptionTests
 
     private static byte[] Fixture(string name) => File.ReadAllBytes(FixturePath(name));
 
-    /// <summary>A certificate of tools/fixtures/clave_publica.py with its private key.</summary>
+    /// <summary>A certificate of tools/fixtures/public_key.py with its private key.</summary>
     private static X509Certificate2 Certificate(string name) =>
-        X509Certificate2.CreateFromPemFile(FixturePath($"clave_publica_{name}.crt"), FixturePath($"clave_publica_{name}.key"));
+        X509Certificate2.CreateFromPemFile(FixturePath($"public_key_{name}.crt"), FixturePath($"public_key_{name}.key"));
 
     private static string Contents(ParsedDocument doc)
     {

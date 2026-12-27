@@ -64,6 +64,9 @@ installed apart too: the script only runs them and reads their images.
 state and its tests. What is not done yet is marked there as planned, with the reason. XFA forms are out of scope for
 now, and entries the standard lets a reader ignore are ignored when drawing.
 
+[docs/DECISIONS.md](docs/DECISIONS.md) lists the few places where the code leaves out an analyzer rule or the limit
+of 100 lines per function, and why.
+
 ## Licence
 
 MotorPdf is under the MIT licence, see [LICENSE](LICENSE). It contains no code from other projects. Some published

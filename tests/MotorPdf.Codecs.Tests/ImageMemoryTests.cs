@@ -50,7 +50,7 @@ public class ImageMemoryTests
     [Fact]
     public void Jpeg_2000_counts_the_copies_the_planes_and_the_tile()
     {
-        var data = Fixture("jpx_gris.j2k");
+        var data = Fixture("jpx_gray.j2k");
         DecodedImage Decode(long limit) => new JpxCodec().Decode(data, null, PdfDictionary.Empty, Small(limit));
         var image = Decode(DecodeLimits.Default.MaxDecodedStreamBytes);
         long pixels = (long)image.Width * image.Height;
@@ -64,9 +64,9 @@ public class ImageMemoryTests
     [Fact]
     public void Large_valid_images_still_open_with_the_default_limit()
     {
-        foreach (var name in new[] { "jpeg_420.jpg", "jpeg_progresivo.jpg", "jpeg_cmyk.jpg" })
+        foreach (var name in new[] { "jpeg_420.jpg", "jpeg_progressive.jpg", "jpeg_cmyk.jpg" })
             Assert.True(Jpeg(Fixture(name), DecodeLimits.Default.MaxDecodedStreamBytes).Samples.Length > 0);
-        foreach (var name in new[] { "jpx_gris.j2k", "jpx_16bits.j2k", "jpx_gris_alfa.jp2", "jpx_capas.jp2" })
+        foreach (var name in new[] { "jpx_gray.j2k", "jpx_16bits.j2k", "jpx_gray_alpha.jp2", "jpx_layers.jp2" })
             Assert.True(new JpxCodec().Decode(Fixture(name), null, PdfDictionary.Empty, new TestResolver()).Samples.Length > 0);
     }
 

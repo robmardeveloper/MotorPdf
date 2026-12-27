@@ -13,7 +13,7 @@ namespace MotorPdf.Core.Tests;
 /// </summary>
 public class PrivateKeyPemTests
 {
-    private const string Password = "secreta";
+    private const string Password = "secret";
 
     [Theory]
     [InlineData("rsa")]
@@ -93,7 +93,7 @@ public class PrivateKeyPemTests
     [Fact]
     public void The_key_is_found_after_a_certificate_in_the_same_text()
     {
-        string pem = File.ReadAllText(FixturePath("clave_publica_x25519.crt")) + "\n" + KeyFile("x25519");
+        string pem = File.ReadAllText(FixturePath("public_key_x25519.crt")) + "\n" + KeyFile("x25519");
         AssertOpens("x25519", pem, null);
     }
 
@@ -107,10 +107,10 @@ public class PrivateKeyPemTests
         var broken = new[]
         {
             "",
-            "hola",
-            File.ReadAllText(FixturePath("clave_publica_rsa.crt")),                      // a certificate, no key
+            "hello",
+            File.ReadAllText(FixturePath("public_key_rsa.crt")),                      // a certificate, no key
             "-----BEGIN PRIVATE KEY-----\n" + body[..40] + "\n-----END PRIVATE KEY-----",   // cut short
-            PemEncoding.WriteString("PRIVATE KEY", "hola"u8),                                // not DER
+            PemEncoding.WriteString("PRIVATE KEY", "hello"u8),                                // not DER
             "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----",          // not PKCS#1
             "-----BEGIN EC PRIVATE KEY-----\nMAA=\n-----END EC PRIVATE KEY-----",            // an empty sequence
             PemEncoding.WriteString("ENCRYPTED PRIVATE KEY", Convert.FromBase64String(encryptedBody).AsSpan(0, 60)),
@@ -124,7 +124,7 @@ public class PrivateKeyPemTests
     {
         using var certificate = PublicCertificate("x25519");
         byte[] pkcs8 = PrivateKeyPem.ToPkcs8(KeyFile("x448"), null);
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("clave_publica_x25519.pdf"), certificate, pkcs8));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("public_key_x25519.pdf"), certificate, pkcs8));
         Assert.Contains("not the key of the certificate", e.Message);
     }
 
@@ -133,9 +133,9 @@ public class PrivateKeyPemTests
         using var certificate = PublicCertificate(name);
         byte[] pkcs8 = PrivateKeyPem.ToPkcs8(pem, password);
         string file = name == "rsa" ? "aes_256" : name;
-        var doc = Engine.Open(Fixture($"clave_publica_{file}.pdf"), certificate, pkcs8);
+        var doc = Engine.Open(Fixture($"public_key_{file}.pdf"), certificate, pkcs8);
         var info = Assert.IsType<PdfDictionary>(doc.File.Resolve(doc.File.Trailer.GetRaw("Info")));
-        Assert.Equal("Prueba cifrada", Encoding.Latin1.GetString(Assert.IsType<PdfString>(info.Get(doc.File, "Title")).Bytes.Span));
+        Assert.Equal("Encrypted test", Encoding.Latin1.GetString(Assert.IsType<PdfString>(info.Get(doc.File, "Title")).Bytes.Span));
     }
 
     /// <summary>The fixture key encrypted with <see cref="Password"/> by the Microsoft package.</summary>
@@ -145,7 +145,7 @@ public class PrivateKeyPemTests
         return PemEncoding.WriteString("ENCRYPTED PRIVATE KEY", info.Encrypt(Password, parameters));
     }
 
-    private static string KeyFile(string name) => File.ReadAllText(FixturePath($"clave_publica_{name}.key"));
+    private static string KeyFile(string name) => File.ReadAllText(FixturePath($"public_key_{name}.key"));
 
     private static byte[] Pkcs8(string name)
     {
@@ -154,7 +154,7 @@ public class PrivateKeyPemTests
     }
 
     private static X509Certificate2 PublicCertificate(string name) =>
-        X509CertificateLoader.LoadCertificateFromFile(FixturePath($"clave_publica_{name}.crt"));
+        X509CertificateLoader.LoadCertificateFromFile(FixturePath($"public_key_{name}.crt"));
 
     private static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 

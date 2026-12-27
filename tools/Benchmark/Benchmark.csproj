@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Measures how long the engine takes to draw every page of some PDF files, and how much memory it uses, either one
+       page after another or several pages of the same document at once. It uses only the public API. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AssemblyName>benchmark</AssemblyName>
+    <RootNamespace>MotorPdf.Benchmark</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MotorPdf\MotorPdf.csproj" />
+  </ItemGroup>
+
+</Project>

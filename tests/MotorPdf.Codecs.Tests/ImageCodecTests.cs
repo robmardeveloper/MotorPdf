@@ -16,7 +16,7 @@ public class ImageCodecTests
     [Theory]
     [InlineData("jpeg_gray", 1)]
     [InlineData("jpeg_444", 3)]
-    [InlineData("jpeg_progresivo_444", 3)]
+    [InlineData("jpeg_progressive_444", 3)]
     public void Jpeg_without_subsampling_matches_libjpeg(string name, int components)
     {
         var image = DecodeJpeg(name);
@@ -29,8 +29,8 @@ public class ImageCodecTests
     [Theory]
     [InlineData("jpeg_420")]
     [InlineData("jpeg_422")]
-    [InlineData("jpeg_progresivo")]
-    [InlineData("jpeg_reinicio")]
+    [InlineData("jpeg_progressive")]
+    [InlineData("jpeg_restart")]
     public void Subsampled_jpeg_matches_libjpeg(string name)
     {
         var image = DecodeJpeg(name);
@@ -68,7 +68,7 @@ public class ImageCodecTests
     [Fact]
     public void Truncated_jpeg_still_gives_an_image_of_the_right_size()
     {
-        var data = Fixture("jpeg_progresivo.jpg");
+        var data = Fixture("jpeg_progressive.jpg");
         var image = new DctCodec().Decode(data.AsSpan(0, data.Length * 2 / 3), null, NoImage, new TestResolver());
         Assert.Equal((37, 23), (image.Width, image.Height));
         Assert.Equal(37 * 23 * 3, image.Samples.Length);
@@ -106,11 +106,11 @@ public class ImageCodecTests
     [InlineData("g4", -1, false, false)]
     [InlineData("g3_1d", 0, true, false)]
     [InlineData("g3_2d", 4, true, false)]
-    [InlineData("g3_alineado", 0, true, true)]
+    [InlineData("g3_aligned", 0, true, true)]
     [InlineData("mh", 0, false, true)]
     public void Ccitt_matches_libtiff(string mode, int k, bool endOfLine, bool byteAlign)
     {
-        foreach (var (suffix, width, height) in new[] { ("", 203, 41), ("_ancho", 5300, 4) })
+        foreach (var (suffix, width, height) in new[] { ("", 203, 41), ("_wide", 5300, 4) })
         {
             var parms = TestResolver.Dict(
                 ("K", TestResolver.Int(k)), ("Columns", TestResolver.Int(width)), ("Rows", TestResolver.Int(height)),

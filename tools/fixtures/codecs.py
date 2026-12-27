@@ -32,9 +32,9 @@ def jpegs(out):
         "jpeg_444": (im, {"subsampling": 0}),
         "jpeg_420": (im, {"subsampling": 2}),
         "jpeg_422": (im, {"subsampling": 1}),
-        "jpeg_progresivo": (im, {"progressive": True, "subsampling": 2}),
-        "jpeg_progresivo_444": (im, {"progressive": True, "subsampling": 0}),
-        "jpeg_reinicio": (im, {"subsampling": 2, "restart_marker_blocks": 3}),
+        "jpeg_progressive": (im, {"progressive": True, "subsampling": 2}),
+        "jpeg_progressive_444": (im, {"progressive": True, "subsampling": 0}),
+        "jpeg_restart": (im, {"subsampling": 2, "restart_marker_blocks": 3}),
         "jpeg_cmyk": (im.convert("CMYK"), {}),
     }
     for name, (source, options) in cases.items():
@@ -72,13 +72,13 @@ def ccitt(out):
         wide.putpixel((x, 1), 0)
     for x in range(3000, 5299):
         wide.putpixel((x, 2), 0)
-    images["_ancho"] = wide
+    images["_wide"] = wide
 
     modes = {
         "g4": ("group4", {}),
         "g3_1d": ("group3", {}),
         "g3_2d": ("group3", {292: 1}),
-        "g3_alineado": ("group3", {292: 4}),
+        "g3_aligned": ("group3", {292: 4}),
         "mh": ("tiff_ccitt", {}),
     }
     for suffix, im in images.items():

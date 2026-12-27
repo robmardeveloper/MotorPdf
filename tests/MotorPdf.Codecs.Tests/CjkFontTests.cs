@@ -8,7 +8,7 @@ namespace MotorPdf.Codecs.Tests;
 /// <summary>
 /// Adobe CJK fonts left out of the file, drawn with the CJK font given in the open options (CjkFonts). Small OpenType
 /// fonts with CID-keyed CFF outlines, as Noto Sans CJK has, stand in for the real one. The tests at the end use the
-/// real Noto Sans CJK when MOTORPDF_FUENTES_CJK names it, and are skipped otherwise.
+/// real Noto Sans CJK when MOTORPDF_CJK_FONTS names it, and are skipped otherwise.
 /// </summary>
 public class CjkFontTests
 {
@@ -232,13 +232,13 @@ public class CjkFontTests
 
     // ---------------- the real Noto Sans CJK ----------------
 
-    private const string Variable = "MOTORPDF_FUENTES_CJK";
+    private const string Variable = "MOTORPDF_CJK_FONTS";
 
     private static string NotoPath()
     {
         string? path = Environment.GetEnvironmentVariable(Variable);
         if (string.IsNullOrEmpty(path) || !(File.Exists(path) || Directory.Exists(path)))
-            Assert.Skip($"Skipped: Noto Sans CJK is not there. Set {Variable} to NotoSansCJK.ttc (see DESCARGAS.md).");
+            Assert.Skip($"Skipped: Noto Sans CJK is not there. Set {Variable} to NotoSansCJK.ttc (see DOWNLOADS.md).");
         return path;
     }
 

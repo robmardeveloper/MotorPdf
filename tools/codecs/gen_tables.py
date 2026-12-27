@@ -1,7 +1,7 @@
 # Generates Encodings.g.cs, CffStandardStrings.g.cs, AdobeGlyphList.g.cs and MacGlyphOrder.g.cs in src/MotorPdf.Codecs/Fonts/Encodings.
 # Reads: fontTools 4.66.1 and pypdf 6.12.1 (pip packages, used only as data sources and cross-checked), and
-# Adobe Technical Note 5176 (5176.CFF.pdf, see DESCARGAS.md, folder tn5176) for the Expert encoding of Appendix B, and
-# ISO 32000-1 (PDF32000_2008.pdf, see DESCARGAS.md, folder iso32000-1) for MacExpertEncoding, Annex D.4.
+# Adobe Technical Note 5176 (5176.CFF.pdf, see DOWNLOADS.md, folder tn5176) for the Expert encoding of Appendix B, and
+# ISO 32000-1 (PDF32000_2008.pdf, see DOWNLOADS.md, folder iso32000-1) for MacExpertEncoding, Annex D.4.
 # Run from the repository root:
 #   python -I tools/codecs/gen_tables.py src/MotorPdf.Codecs/Fonts/Encodings <downloads>/tn5176/5176.CFF.pdf <downloads>/iso32000-1/PDF32000_2008.pdf
 import sys, re
@@ -57,7 +57,7 @@ for i in range(256):
     ch = pc._pdfdoc_encoding[i]
     pdfdoc.append(0 if ch in (None, '\x00', '�') else ord(ch))
 for i in (9, 10, 13): pdfdoc[i] = i
-for i in range(0x20): 
+for i in range(0x20):
     if pdfdoc[i] == 0 and i not in (0,): pdfdoc[i] = i  # control codes pass through, as most readers do
 
 def cs_names(arr, per=8):

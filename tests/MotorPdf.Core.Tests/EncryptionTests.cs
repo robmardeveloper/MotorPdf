@@ -6,45 +6,45 @@ namespace MotorPdf.Core.Tests;
 
 public class EncryptionTests
 {
-    // ---------------------------------------------------------------- files written by PyMuPDF (tools/fixtures/cifrado.py)
+    // ---------------------------------------------------------------- files written by PyMuPDF (tools/fixtures/encryption.py)
 
     [Theory]
-    [InlineData("cifrado_rc4_40.pdf")]   // V1 R2, 40-bit RC4
-    [InlineData("cifrado_rc4_128.pdf")]  // V2 R3, 128-bit RC4
-    [InlineData("cifrado_aes_128.pdf")]  // V4 R4, AESV2
-    [InlineData("cifrado_aes_256.pdf")]  // V5 R6, AESV3
+    [InlineData("encrypted_rc4_40.pdf")]   // V1 R2, 40-bit RC4
+    [InlineData("encrypted_rc4_128.pdf")]  // V2 R3, 128-bit RC4
+    [InlineData("encrypted_aes_128.pdf")]  // V4 R4, AESV2
+    [InlineData("encrypted_aes_256.pdf")]  // V5 R6, AESV3
     public void Files_from_another_writer_open_with_the_empty_password(string name)
     {
         var doc = Engine.Open(Fixture(name));
         Assert.True(doc.File.IsEncrypted);
         var info = Assert.IsType<PdfDictionary>(doc.File.Resolve(doc.File.Trailer.GetRaw("Info")));
         var title = Assert.IsType<PdfString>(info.Get(doc.File, "Title"));
-        Assert.Equal("Prueba cifrada", Encoding.Latin1.GetString(title.Bytes.Span));
+        Assert.Equal("Encrypted test", Encoding.Latin1.GetString(title.Bytes.Span));
         Assert.Contains(".2 .4 .6 rg f", Contents(doc));
     }
 
     [Fact]
     public void A_user_password_that_is_not_empty_is_reported_and_not_guessed()
     {
-        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("cifrado_con_clave.pdf")));
+        var e = Assert.Throws<PdfEncryptionException>(() => Engine.Open(Fixture("encrypted_with_password.pdf")));
         Assert.Contains("password", e.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---------------------------------------------------------------- passwords given by the caller
 
     [Theory]
-    [InlineData("rc4_40", "usuario")]
-    [InlineData("rc4_40", "propietario")]
-    [InlineData("rc4_128", "usuario")]
-    [InlineData("rc4_128", "propietario")]
-    [InlineData("aes_128", "usuario")]
-    [InlineData("aes_128", "propietario")]
-    [InlineData("aes_256", "usuario")]
-    [InlineData("aes_256", "propietario")]
+    [InlineData("rc4_40", "user")]
+    [InlineData("rc4_40", "owner")]
+    [InlineData("rc4_128", "user")]
+    [InlineData("rc4_128", "owner")]
+    [InlineData("aes_128", "user")]
+    [InlineData("aes_128", "owner")]
+    [InlineData("aes_256", "user")]
+    [InlineData("aes_256", "owner")]
     public void Files_open_with_the_user_or_the_owner_password(string method, string password)
     {
-        var doc = Engine.Open(Fixture($"cifrado_claves_{method}.pdf"), password);
-        Assert.Equal("Prueba cifrada", Title(doc));
+        var doc = Engine.Open(Fixture($"encrypted_passwords_{method}.pdf"), password);
+        Assert.Equal("Encrypted test", Title(doc));
         Assert.Contains(".2 .4 .6 rg f", Contents(doc));
     }
 
@@ -55,7 +55,7 @@ public class EncryptionTests
     [InlineData("aes_256")]
     public void A_wrong_password_is_reported(string method)
     {
-        var data = Fixture($"cifrado_claves_{method}.pdf");
+        var data = Fixture($"encrypted_passwords_{method}.pdf");
         var wrong = Assert.Throws<PdfEncryptionException>(() => Engine.Open(data, "Usuario"));
         Assert.Contains("does not open", wrong.Message);
         var none = Assert.Throws<PdfEncryptionException>(() => Engine.Open(data, password: null));
@@ -64,36 +64,36 @@ public class EncryptionTests
 
     [Fact]
     public void The_file_that_needed_a_password_opens_with_it() =>
-        Assert.Equal("Prueba cifrada", Title(Engine.Open(Fixture("cifrado_con_clave.pdf"), "secreta")));
+        Assert.Equal("Encrypted test", Title(Engine.Open(Fixture("encrypted_with_password.pdf"), "secret")));
 
     [Theory]
-    [InlineData("contraseña")]
-    [InlineData("dueño")] // the owner password
+    [InlineData("café")]
+    [InlineData("résumé")] // the owner password
     public void Aes_256_passwords_are_utf_8(string password)
     {
-        var doc = Engine.Open(Fixture("cifrado_utf8_aes_256.pdf"), password);
-        Assert.Equal("Prueba cifrada", Title(doc));
+        var doc = Engine.Open(Fixture("encrypted_utf8_aes_256.pdf"), password);
+        Assert.Equal("Encrypted test", Title(doc));
     }
 
     [Fact]
     public void Revision_5_opens_with_the_owner_password()
     {
-        var doc = Engine.Open(Aes256File(revision: 5), "dueño");
-        Assert.Equal("Hola", Title(doc));
+        var doc = Engine.Open(Aes256File(revision: 5), "résumé");
+        Assert.Equal("Hello", Title(doc));
     }
 
     [Fact]
     public void A_wrong_password_still_falls_back_to_the_empty_one()
     {
         // The user password of these files is empty: any password the caller gives must not lock them.
-        Assert.Equal("Hola", Title(Engine.Open(Aes256File(revision: 5), "nada")));
-        Assert.Equal("Prueba cifrada", Title(Engine.Open(Fixture("cifrado_rc4_128.pdf"), "nada")));
+        Assert.Equal("Hello", Title(Engine.Open(Aes256File(revision: 5), "nothing")));
+        Assert.Equal("Encrypted test", Title(Engine.Open(Fixture("encrypted_rc4_128.pdf"), "nothing")));
     }
 
     [Fact]
     public void The_encrypt_dictionary_itself_is_not_decrypted()
     {
-        var bytes = Fixture("cifrado_rc4_128.pdf");
+        var bytes = Fixture("encrypted_rc4_128.pdf");
         var doc = Engine.Open(bytes);
         var encrypt = Assert.IsType<PdfDictionary>(doc.File.Resolve(doc.File.Trailer.GetRaw("Encrypt")));
         var u = Assert.IsType<PdfString>(encrypt.Get(doc.File, "U"));
@@ -111,7 +111,7 @@ public class EncryptionTests
     {
         var doc = Engine.Open(Aes256File(revision: 5));
         Assert.Equal("0 0 1 rg 0 0 10 10 re f", Contents(doc));
-        Assert.Equal("Hola", Title(doc));
+        Assert.Equal("Hello", Title(doc));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class EncryptionTests
     {
         var doc = Engine.Open(Aes256File(revision: 5, streamFilter: "Identity"));
         Assert.Equal("0 0 1 rg 0 0 10 10 re f", Contents(doc));
-        Assert.Equal("Hola", Title(doc));
+        Assert.Equal("Hello", Title(doc));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class EncryptionTests
         byte[] fileKey = Enumerable.Range(1, 32).Select(i => (byte)(i * 7)).ToArray();
         byte[] userValidationSalt = "uvsalt01"u8.ToArray(), userKeySalt = "uksalt01"u8.ToArray();
         byte[] ownerValidationSalt = "ovsalt01"u8.ToArray(), ownerKeySalt = "oksalt01"u8.ToArray();
-        byte[] ownerPassword = "dueño"u8.ToArray();
+        byte[] ownerPassword = "résumé"u8.ToArray();
 
         byte[] u = [.. SHA256.HashData(userValidationSalt), .. userValidationSalt, .. userKeySalt];
         byte[] ue = AesNoIv(SHA256.HashData(userKeySalt), fileKey);
@@ -218,7 +218,7 @@ public class EncryptionTests
         }
         byte[] meta = encryptMetadata ? Encrypt(metadata) : metadata;
         pdf.Stream(5, $"<< /Type /Metadata /Subtype /XML /Length {meta.Length} >>", meta);
-        pdf.Object(6, $"<< /Title {hex(Encrypt("Hola"u8.ToArray()))} >>");
+        pdf.Object(6, $"<< /Title {hex(Encrypt("Hello"u8.ToArray()))} >>");
         pdf.Object(7, $"<< /Filter /Standard /V 5 /R {revision} /Length 256 /P -4 /EncryptMetadata {(encryptMetadata ? "true" : "false")}"
             + $" /CF << /StdCF << /CFM /AESV3 /AuthEvent /DocOpen /Length 32 >> >> /StmF /{streamFilter} /StrF /StdCF"
             + $" /O {hex(o)} /U {hex(u)} /OE {hex(oe)} /UE {hex(ue)} /Perms {hex(new byte[16])} >>");

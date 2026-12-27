@@ -10,19 +10,19 @@ namespace MotorPdf.Codecs.Tests;
 /// (peak error) and the mean squared error, within the bounds the standard sets for each file. They cover what
 /// Pillow cannot write: code-block styles, SOP and EPH markers, progression changes (POC), regions of interest,
 /// packed packet headers (PPM and PPT), subsampled components, signed, 4-bit and 12-bit samples.
-/// The files are not in the repository (their licence asks for that): tools/fixtures/jpx_conformidad.py downloads
-/// them into the folder named by MOTORPDF_JPX_CONFORMIDAD. Without it these tests are skipped.
+/// The files are not in the repository (their licence asks for that): tools/fixtures/jpx_conformance.py downloads
+/// them into the folder named by MOTORPDF_JPX_CONFORMANCE. Without it these tests are skipped.
 /// </summary>
 public class JpxConformanceTests
 {
-    private const string Variable = "MOTORPDF_JPX_CONFORMIDAD";
+    private const string Variable = "MOTORPDF_JPX_CONFORMANCE";
 
     private static string Folder()
     {
         string? folder = Environment.GetEnvironmentVariable(Variable);
         if (string.IsNullOrEmpty(folder) || !File.Exists(Path.Combine(folder, "COPYRIGHT")))
             Assert.Skip($"Skipped: the JPEG 2000 conformance files are not there. Set {Variable} to a folder and run "
-                + "python -I tools/fixtures/jpx_conformidad.py FOLDER to download them.");
+                + "python -I tools/fixtures/jpx_conformance.py FOLDER to download them.");
         return folder;
     }
 

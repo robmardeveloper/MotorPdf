@@ -11,7 +11,7 @@ namespace MotorPdf.Core.Tests;
 public class EmbeddedFileEncryptionTests
 {
     private const string Password = "abrir";
-    private static readonly byte[] Attached = "texto del adjunto"u8.ToArray();
+    private static readonly byte[] Attached = "attachment text"u8.ToArray();
 
     [Theory]
     [InlineData("EFOpen")]
@@ -21,7 +21,7 @@ public class EmbeddedFileEncryptionTests
     {
         var doc = Open(File(authEvent: authEvent), password: null);
         Assert.True(doc.File.IsEncrypted);
-        Assert.Equal("Hola", Title(doc));
+        Assert.Equal("Hello", Title(doc));
         var device = new RecordingDevice(20, 20);
         PageRenderer.Render(doc, doc.Pages[0], device);
         Assert.Single(device.Fills);
@@ -51,7 +51,7 @@ public class EmbeddedFileEncryptionTests
     {
         var doc = Open(File(), Password);
         Assert.Equal(Attached, doc.File.DecodeStream(Attachment(doc)));
-        Assert.Equal("Hola", Title(doc));
+        Assert.Equal("Hello", Title(doc));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class EmbeddedFileEncryptionTests
     public void A_certificate_file_opens_without_the_certificate_and_locks_the_embedded_file()
     {
         var doc = Open(File(publicKey: true), password: null);
-        Assert.Equal("Hola", Title(doc));
+        Assert.Equal("Hello", Title(doc));
         Assert.Throws<PdfEncryptionException>(() => doc.File.DecodeStream(Attachment(doc)));
     }
 
@@ -142,13 +142,13 @@ public class EmbeddedFileEncryptionTests
 
         byte[] content = TestPdf.Latin1("0 0 1 rg 0 0 10 10 re f");
         if (Encrypted(streamFilter)) content = Encrypt(content);
-        byte[] title = "Hola"u8.ToArray();
+        byte[] title = "Hello"u8.ToArray();
         if (Encrypted(stringFilter)) title = Encrypt(title);
         // Without /EFF embedded files follow /StmF.
         byte[] attached = Encrypted(embeddedFilter ?? streamFilter) ? Encrypt(Attached) : Attached;
 
         var pdf = new TestPdf();
-        pdf.Object(1, "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(adjunto.txt) 8 0 R] >> >> >>");
+        pdf.Object(1, "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(attachment.txt) 8 0 R] >> >> >>");
         pdf.Object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
         pdf.Object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 20 20] /Contents 4 0 R >>");
         pdf.Stream(4, $"<< /Length {content.Length} >>", content);
@@ -165,7 +165,7 @@ public class EmbeddedFileEncryptionTests
         {
             byte[] userValidationSalt = "uvsalt01"u8.ToArray(), userKeySalt = "uksalt01"u8.ToArray();
             byte[] ownerValidationSalt = "ovsalt01"u8.ToArray(), ownerKeySalt = "oksalt01"u8.ToArray();
-            byte[] user = Encoding.UTF8.GetBytes(Password), owner = "dueño"u8.ToArray();
+            byte[] user = Encoding.UTF8.GetBytes(Password), owner = "résumé"u8.ToArray();
             byte[] u = [.. SHA256.HashData([.. user, .. userValidationSalt]), .. userValidationSalt, .. userKeySalt];
             byte[] ue = AesNoIv(SHA256.HashData([.. user, .. userKeySalt]), fileKey);
             byte[] o = [.. SHA256.HashData([.. owner, .. ownerValidationSalt, .. u]), .. ownerValidationSalt, .. ownerKeySalt];
@@ -174,7 +174,7 @@ public class EmbeddedFileEncryptionTests
                 + $" /CF << /{filter} << /CFM /AESV3{events} /Length 32 >> >> /StmF /{streamFilter} /StrF /{stringFilter}{eff}"
                 + $" /O {hex(o)} /U {hex(u)} /OE {hex(oe)} /UE {hex(ue)} /Perms {hex(new byte[16])} >>");
         }
-        pdf.Object(8, "<< /Type /Filespec /F (adjunto.txt) /EF << /F 9 0 R >> >>");
+        pdf.Object(8, "<< /Type /Filespec /F (attachment.txt) /EF << /F 9 0 R >> >>");
         if (emptyIdentityAttachment)
             pdf.Stream(9, "<< /Type /EmbeddedFile /Filter [/Crypt] /DecodeParms [<< /Name /Identity >>] /Length 0 >>", []);
         else

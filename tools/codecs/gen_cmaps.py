@@ -1,6 +1,6 @@
 # Packs the predefined CMaps into src/MotorPdf.Codecs/Fonts/CMaps/AdobeCMaps.bin.
 # Reads: the */CMap directories of adobe-type-tools/cmap-resources (BSD-3-Clause), commit f5cf3bc
-# (see DESCARGAS.md, folder cmap-resources). Run from the repository root:
+# (see DOWNLOADS.md, folder cmap-resources). Run from the repository root:
 #   python -I tools/codecs/gen_cmaps.py <downloads>/cmap-resources/repo src/MotorPdf.Codecs/Fonts/CMaps/AdobeCMaps.bin
 # Format, little endian: "MPCM" u16 version=1 u16 count, then per entry: u8 name length, ASCII name,
 # u32 offset of the data from the start of the file, u32 compressed length, u32 original length.
