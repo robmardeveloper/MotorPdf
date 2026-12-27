@@ -21,7 +21,7 @@ internal sealed partial class IccProfile
 
     /// <summary>
     /// XYZ under D50 to device values (0..1) through the BToA table of the profile's intent, undoing the white of
-    /// absolute colorimetric and black point compensation the same way <see cref="ToXyz"/> applied them. False, and
+    /// absolute colorimetric and black point compensation the same way <see cref="ToXyz(ReadOnlySpan{double}, Span{double})"/> applied them. False, and
     /// nothing written, when the profile has no inverse.
     /// </summary>
     public bool FromXyz(ReadOnlySpan<double> xyz, Span<double> device)

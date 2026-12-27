@@ -114,7 +114,7 @@ public class TrueTypeFontTests
     {
         var full = Build([[], Square, Round], [0, 0, 0], Cmap('A', 'B', 1, 1));
         // Cut inside the last table: tables before it keep working.
-        var f = TrueTypeFont.Parse(full[..^10], DecodeLimits.Default);
+        var f = TrueTypeFont.Parse(full.AsMemory()[..^10], DecodeLimits.Default);
         Assert.Equal(1, f.MapCharacter(3, 1, 'A'));
     }
 
@@ -287,7 +287,7 @@ public class TrueTypeFontTests
         Assert.Equal([200.0, 0, 500, 0, 500, 700, 200, 700], Outline(font, 1));
     }
 
-    /// <summary>Offset of a table in a font built by <see cref="TrueTypeBuilder.Build"/>.</summary>
+    /// <summary>Offset of a table in a font built by <see cref="TrueTypeBuilder.Build(byte[][], int[], byte[], ValueTuple{string, byte[]}[])"/>.</summary>
     private static int Table(byte[] font, string tag)
     {
         int count = font[4] << 8 | font[5];

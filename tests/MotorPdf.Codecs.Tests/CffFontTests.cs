@@ -207,7 +207,7 @@ public class CffFontTests
         {
             try
             {
-                var f = CffFont.Parse(good[..n], DecodeLimits.Default);
+                var f = CffFont.Parse(good.AsMemory(0, n), DecodeLimits.Default);
                 for (int g = 0; g < f.NumGlyphs; g++) f.WriteOutline(g, new PdfPath());
             }
             catch (PdfFormatException) { }

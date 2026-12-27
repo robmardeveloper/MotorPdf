@@ -141,7 +141,7 @@ static int Worker(string[] args)
     return 0;
 }
 
-/// <summary>What opens the file as it is: nothing, a password, or a certificate with its key from the same folder.</summary>
+// What opens the file as it is: nothing, a password, or a certificate with its key from the same folder.
 static PdfOpenOptions? OpenOptions(string path, byte[] original, string[] passwords)
 {
     var candidates = new List<Func<PdfOpenOptions>>();
@@ -187,7 +187,7 @@ static string Line(string result, string step, Exception? e, string what)
     return string.Join('\t', result, step, e?.GetType().FullName ?? "", Clean(e is null ? "" : Place(e)), Clean(e?.Message), Clean(what));
 }
 
-/// <summary>The first method of the engine in the stack: where the exception comes from, to group the failures.</summary>
+// The first method of the engine in the stack: where the exception comes from, to group the failures.
 static string Place(Exception e)
 {
     var frames = new StackTrace(e, fNeedFileInfo: true).GetFrames();

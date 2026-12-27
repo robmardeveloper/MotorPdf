@@ -162,7 +162,9 @@ public sealed record RenderOptions
                 : new PixelSize(Proportional(longSide * w / h), longSide);
         }
         if (!double.IsFinite(Scale) || Scale <= 0)
+#pragma warning disable CA2208 // the wrong value is the Scale option, so that is the name to report, and callers catch this type
             throw new ArgumentOutOfRangeException(nameof(Scale), Scale, "the scale must be a positive number");
+#pragma warning restore CA2208
         return new PixelSize(Proportional(w * Scale), Proportional(h * Scale));
     }
 

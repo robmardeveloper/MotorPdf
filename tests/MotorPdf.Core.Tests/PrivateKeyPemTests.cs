@@ -113,7 +113,7 @@ public class PrivateKeyPemTests
             PemEncoding.WriteString("PRIVATE KEY", "hola"u8),                                // not DER
             "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----",          // not PKCS#1
             "-----BEGIN EC PRIVATE KEY-----\nMAA=\n-----END EC PRIVATE KEY-----",            // an empty sequence
-            PemEncoding.WriteString("ENCRYPTED PRIVATE KEY", Convert.FromBase64String(encryptedBody)[..60]),
+            PemEncoding.WriteString("ENCRYPTED PRIVATE KEY", Convert.FromBase64String(encryptedBody).AsSpan(0, 60)),
         };
         foreach (var pem in broken)
             Assert.Throws<PdfEncryptionException>(() => PrivateKeyPem.ToPkcs8(pem, Password));

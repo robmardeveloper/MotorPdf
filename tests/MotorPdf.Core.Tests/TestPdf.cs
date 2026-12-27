@@ -7,6 +7,7 @@ namespace MotorPdf.Core.Tests;
 /// Builds small PDFs for tests. Objects are written in order and their offsets recorded,
 /// so the xref can be written right, or wrong on purpose.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "A MemoryStream holds no unmanaged resource")]
 internal sealed class TestPdf
 {
     private readonly MemoryStream _out = new();

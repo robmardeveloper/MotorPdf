@@ -127,8 +127,8 @@ public sealed class PdfDocument
         }
         try
         {
-            return new PdfDocument(ParsedDocument.Open(data, parts, options?.Password, cancellationToken, options?.Certificate,
-                fromPem ?? options?.PrivateKeyPkcs8), limits);
+            return new PdfDocument(ParsedDocument.Open(data, parts, options?.Password, options?.Certificate,
+                fromPem ?? options?.PrivateKeyPkcs8, cancellationToken), limits);
         }
         finally
         {

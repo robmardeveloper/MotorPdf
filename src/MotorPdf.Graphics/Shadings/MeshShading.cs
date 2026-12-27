@@ -197,7 +197,7 @@ internal sealed class MeshShading : ShadingBase
             }
         }
 
-        private ushort Hits((double X, double Y) p0, (double X, double Y) p1, (double X, double Y) p2, double area2, int x, int y)
+        private static ushort Hits((double X, double Y) p0, (double X, double Y) p1, (double X, double Y) p2, double area2, int x, int y)
         {
             int hits = 0;
             for (int s = 0; s < Samples; s++)

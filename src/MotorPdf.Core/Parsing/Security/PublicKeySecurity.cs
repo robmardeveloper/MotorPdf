@@ -469,10 +469,8 @@ internal static class PublicKeySecurity
         {
             "2.16.840.1.101.3.4.1.2" or "2.16.840.1.101.3.4.1.22" or "2.16.840.1.101.3.4.1.42" => Aes.Create(),
             "1.2.840.113549.3.7" => TripleDES.Create(),
-#pragma warning disable CA5351 // DES and RC2 are weak, but old files use them and they are only read
             "1.3.14.3.2.7" => DES.Create(),
             "1.2.840.113549.3.2" => RC2.Create(),
-#pragma warning restore CA5351
             _ => null,
         };
         if (cipher is null) return null;

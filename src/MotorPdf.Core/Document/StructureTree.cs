@@ -43,7 +43,7 @@ internal sealed class StructureTree
     {
         try
         {
-            return ReadTree(file, maxElements, decodeText, cancellation, expandAbbreviations);
+            return ReadTree(file, maxElements, decodeText, expandAbbreviations, cancellation);
         }
         catch (Exception ex) when (ContentInterpreter.IsRecoverable(ex))
         {
@@ -52,7 +52,7 @@ internal sealed class StructureTree
     }
 
     private static StructureTree ReadTree(PdfFile file, int maxElements, Func<ReadOnlyMemory<byte>, string> decodeText,
-        CancellationToken cancellation, bool expandAbbreviations)
+        bool expandAbbreviations, CancellationToken cancellation)
     {
         if (file.Root is not { } catalog || catalog.GetDictionary(file, "StructTreeRoot") is not { } root) return None;
         var markInfo = catalog.GetDictionary(file, "MarkInfo");

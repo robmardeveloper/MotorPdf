@@ -33,8 +33,7 @@ internal sealed class ParsedDocument
     /// (unencrypted PKCS#8), for the keys .NET cannot keep in a certificate. It is only read.
     /// </summary>
     public static ParsedDocument Open(ReadOnlyMemory<byte> data, EngineParts parts, string? password = null,
-        CancellationToken cancellation = default, X509Certificate2? certificate = null,
-        byte[]? privateKeyPkcs8 = null)
+        X509Certificate2? certificate = null, byte[]? privateKeyPkcs8 = null, CancellationToken cancellation = default)
     {
         using var scope = DecodeLimits.UseCancellation(cancellation);
         var file = PdfFile.Open(data, parts.Filters, parts.Limits, password, certificate, privateKeyPkcs8);

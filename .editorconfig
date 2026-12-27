@@ -1,0 +1,22 @@
+# Editor settings and analyzer exceptions. The reason for each exception is also in docs/DECISIONS.md.
+root = true
+
+[*.cs]
+# The interface is the design in the places this rule points at: branches of a factory that returns any colour space
+# or ICC transform, views handed out as IColorSpace, and a read-only table. The concrete type would gain nothing.
+dotnet_diagnostic.CA1859.severity = none
+
+# PDF security handlers and public-key encryption need MD5, RC4, DES, triple DES, RC2 and SHA-1 to open old files.
+# They are only used to read, never to protect new data.
+[src/MotorPdf.Core/Parsing/Security/*.cs]
+dotnet_diagnostic.CA5350.severity = none
+dotnet_diagnostic.CA5351.severity = none
+
+[tests/MotorPdf.Core.Tests/PublicKeyEncryptionTests.cs]
+dotnet_diagnostic.CA5350.severity = none
+
+[tests/**.cs]
+# Test names follow the xUnit habit of words joined by underscores.
+dotnet_diagnostic.CA1707.severity = none
+# Arrays written inline as test data read better than fields, and speed does not matter in a test.
+dotnet_diagnostic.CA1861.severity = none
