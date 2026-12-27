@@ -226,27 +226,12 @@ static int Parent(ulong runSeed, int perFile, string resultPath, string[] roots,
     File.WriteAllLines(list, files.Select(f => f.Path + "\t" + f.Name));
     Console.WriteLine($"{files.Count} archivos, {total} casos, semilla {runSeed}");
 
-    var failures = new List<Dictionary<string, string>>();
-    var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
     using var result = new StreamWriter(resultPath, append: false, new UTF8Encoding(false));
+    var tally = new Tally(result);
     var clock = Stopwatch.StartNew();
 
-    void Record(int index, string kind, string step, string type, string place, string message, string what)
-    {
-        string counted = kind == "permitida" ? $"permitida ({type[(type.LastIndexOf('.') + 1)..]})" : kind;
-        counts[counted] = counts.GetValueOrDefault(counted) + 1;
-        if (kind is "bien" or "permitida") return;
-        var (_, name) = files[index / perFile];
-        var entry = new Dictionary<string, string>
-        {
-            ["resultado"] = kind, ["archivo"] = name, ["caso"] = (index % perFile).ToString(CultureInfo.InvariantCulture),
-            ["indice"] = index.ToString(CultureInfo.InvariantCulture), ["paso"] = step, ["tipo"] = type, ["lugar"] = place,
-            ["mensaje"] = message, ["dano"] = what,
-        };
-        failures.Add(entry);
-        result.WriteLine(JsonSerializer.Serialize(entry));
-        result.Flush();
-    }
+    void Record(int index, string kind, string step, string type, string place, string message, string what) =>
+        tally.Add(files[index / perFile].Name, index % perFile, index, kind, step, type, place, message, what);
 
     int next = 0;
     // A worker's peak memory includes what earlier cases left behind, so a case over the limit is run
@@ -254,21 +239,8 @@ static int Parent(ulong runSeed, int perFile, string resultPath, string[] roots,
     int confirming = -1;
     while (next < total)
     {
-        var start = new ProcessStartInfo(Environment.ProcessPath!)
-        {
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
-        };
-        // dotnet run passes the dll: run it the same way
-        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet") start.ArgumentList.Add(typeof(Damage).Assembly.Location);
-        foreach (var a in new[] { "--trabajador", runSeed.ToString(CultureInfo.InvariantCulture), perFile.ToString(CultureInfo.InvariantCulture),
-            next.ToString(CultureInfo.InvariantCulture), list }.Concat(passwords)) start.ArgumentList.Add(a);
-        using var worker = Process.Start(start)!;
-        var lines = new BlockingCollection<string?>();
-        var errors = new ConcurrentQueue<string>();
-        worker.OutputDataReceived += (_, e) => lines.Add(e.Data);
-        worker.ErrorDataReceived += (_, e) => { if (e.Data is { } d) { errors.Enqueue(d); while (errors.Count > 20) errors.TryDequeue(out string? _); } };
-        worker.BeginOutputReadLine();
-        worker.BeginErrorReadLine();
+        var (worker, lines, errors) = StartWorker(runSeed, perFile, next, list, passwords);
+        using var _ = worker;
 
         int current = -1;
         var started = Stopwatch.StartNew();
@@ -327,28 +299,37 @@ static int Parent(ulong runSeed, int perFile, string resultPath, string[] roots,
                 }
                 if (index == confirming) confirming = -1;
                 Record(index, parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]);
-                if (next % 200 == 0) Console.WriteLine($"  {next} de {total}, {failures.Count} fallos, {clock.Elapsed:hh\\:mm\\:ss}");
+                if (next % 200 == 0) Console.WriteLine($"  {next} de {total}, {tally.Failures} fallos, {clock.Elapsed:hh\\:mm\\:ss}");
             }
         }
     }
     File.Delete(list);
-
-    Console.WriteLine();
-    Console.WriteLine($"{total} casos en {clock.Elapsed:hh\\:mm\\:ss}: " + string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}")));
-    Console.WriteLine();
-    foreach (var group in failures.GroupBy(f => $"{f["resultado"]} | {Phase(f["paso"])} | {f["tipo"]} | {f["lugar"]}")
-        .OrderByDescending(g => g.Count()))
-    {
-        Console.WriteLine($"{group.Count(),5}  {group.Key}");
-        foreach (var f in group.Take(2))
-            Console.WriteLine($"       caso {f["indice"]} ({f["archivo"]}, {f["dano"]}): {Short(f["mensaje"])}");
-    }
+    tally.Print(total, clock.Elapsed);
     return 0;
 }
 
-static string Phase(string step) => step.Split(' ')[0];
-
-static string Short(string s) => s.Length <= 160 ? s : s[..160] + "...";
+// A child process that runs the cases from FIRST on, with its output read line by line and the last 20 lines of
+// its error output kept, to report a crash.
+static (Process Worker, BlockingCollection<string?> Lines, ConcurrentQueue<string> Errors) StartWorker(ulong runSeed,
+    int perFile, int first, string list, List<string> passwords)
+{
+    var start = new ProcessStartInfo(Environment.ProcessPath!)
+    {
+        RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+    };
+    // dotnet run passes the dll: run it the same way
+    if (Path.GetFileNameWithoutExtension(Environment.ProcessPath!) == "dotnet") start.ArgumentList.Add(typeof(Damage).Assembly.Location);
+    foreach (var a in new[] { "--trabajador", runSeed.ToString(CultureInfo.InvariantCulture), perFile.ToString(CultureInfo.InvariantCulture),
+        first.ToString(CultureInfo.InvariantCulture), list }.Concat(passwords)) start.ArgumentList.Add(a);
+    var worker = Process.Start(start)!;
+    var lines = new BlockingCollection<string?>();
+    var errors = new ConcurrentQueue<string>();
+    worker.OutputDataReceived += (_, e) => lines.Add(e.Data);
+    worker.ErrorDataReceived += (_, e) => { if (e.Data is { } d) { errors.Enqueue(d); while (errors.Count > 20) errors.TryDequeue(out string? _); } };
+    worker.BeginOutputReadLine();
+    worker.BeginErrorReadLine();
+    return (worker, lines, errors);
+}
 
 static string What(List<(string Path, string Name)> files, int perFile, ulong runSeed, int index)
 {

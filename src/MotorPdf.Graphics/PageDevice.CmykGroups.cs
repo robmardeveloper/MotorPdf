@@ -121,6 +121,69 @@ internal sealed partial class PageDevice
         Span<double> src = stackalloc double[4 + MaxSpots];
         Span<bool> keep = stackalloc bool[4 + MaxSpots];
         keep.Clear();
+        SourceInks(layer, n, r, g, b, a, overprint, spots, keepSpots, src, keep);
+
+        var px = _pixels;
+        bool knockout = layer.Knockout;
+        double now = px[offset + 3] / 255.0;
+        Span<double> back = stackalloc double[4 + MaxSpots];
+        back.Clear();
+        double ba = 0;
+        if (!(knockout && layer.Isolated))
+        {
+            var fromInks = knockout ? layer.InkBackdrop! : plane;
+            ba = (knockout ? layer.Parent : px)[offset + 3] / 255.0;
+            for (int k = 0; k < 4; k++) back[k] = fromInks[offset + k] / 255.0;
+            var fromSpots = knockout ? layer.SpotBackdrop : spotPlanes;
+            for (int k = 4; k < n; k++) back[k] = ba - (fromSpots?[k - 4] is { } sp ? sp[pixel] / 255.0 : 0);
+        }
+
+        // Inks kept take the backdrop's. Where nothing is painted yet the paper shows: no ink.
+        for (int k = 0; k < n; k++)
+            if (keep[k]) src[k] = ba > 0 ? Math.Clamp(back[k] / ba, 0, 1) : 1;
+
+        double alpha = knockout ? sa : sa * fs;
+        double ra = alpha + ba - alpha * ba;
+        Span<double> result = stackalloc double[4 + MaxSpots];
+        BlendInks(n, alpha, ba, src, back, keep, result);
+
+        if (knockout)
+        {
+            for (int k = 0; k < 4; k++) result[k] = plane[offset + k] / 255.0 * (1 - fs) + result[k] * fs;
+            for (int k = 4; k < n; k++)
+                result[k] = (now - (spotPlanes![k - 4] is { } sp ? sp[pixel] / 255.0 : 0)) * (1 - fs) + result[k] * fs;
+            ra = now * (1 - fs) + ra * fs;
+        }
+
+        for (int k = 0; k < 4; k++) plane[offset + k] = ToByte(result[k]);
+        for (int k = 4; k < n; k++)
+        {
+            // The planes hold the ink itself, so that a new one starts empty: ink = alpha − complement.
+            byte ink = ToByte(ra - result[k]);
+            if (spotPlanes![k - 4] is null)
+            {
+                if (ink == 0) continue;
+                spotPlanes[k - 4] = RentSpotPlane();
+            }
+
+            spotPlanes[k - 4]![pixel] = ink;
+        }
+
+        px[offset + 3] = ToByte(ra);
+        ShowInks(layer, plane, offset);
+
+        if (layer.GroupAlpha is { } groupAlpha)
+        {
+            double g0 = groupAlpha[pixel] / 255.0;
+            double gn = knockout ? g0 * (1 - fs) + sa * fs : g0 + alpha - g0 * alpha;
+            groupAlpha[pixel] = ToByte(gn);
+        }
+    }
+
+    // The inks the source paints, as complements, and which inks it leaves to the backdrop.
+    private void SourceInks(Layer layer, int n, int r, int g, int b, int a, Overprint? overprint, SpotPaint? spots, bool keepSpots,
+        Span<double> src, Span<bool> keep)
+    {
         if (spots is not null)
         {
             for (int k = 0; k < n; k++)
@@ -153,29 +216,12 @@ internal sealed partial class PageDevice
                 src[k] = 1;
             }
         }
+    }
 
-        var px = _pixels;
-        bool knockout = layer.Knockout;
-        double now = px[offset + 3] / 255.0;
-        Span<double> back = stackalloc double[4 + MaxSpots];
-        back.Clear();
-        double ba = 0;
-        if (!(knockout && layer.Isolated))
-        {
-            var fromInks = knockout ? layer.InkBackdrop! : plane;
-            ba = (knockout ? layer.Parent : px)[offset + 3] / 255.0;
-            for (int k = 0; k < 4; k++) back[k] = fromInks[offset + k] / 255.0;
-            var fromSpots = knockout ? layer.SpotBackdrop : spotPlanes;
-            for (int k = 4; k < n; k++) back[k] = ba - (fromSpots?[k - 4] is { } sp ? sp[pixel] / 255.0 : 0);
-        }
-
-        // Inks kept take the backdrop's. Where nothing is painted yet the paper shows: no ink.
-        for (int k = 0; k < n; k++)
-            if (keep[k]) src[k] = ba > 0 ? Math.Clamp(back[k] / ba, 0, 1) : 1;
-
-        double alpha = knockout ? sa : sa * fs;
-        double ra = alpha + ba - alpha * ba;
-        Span<double> result = stackalloc double[4 + MaxSpots];
+    // Mixes the source inks with the backdrop through the blend mode (11.3.5, 11.7.4).
+    private void BlendInks(int n, double alpha, double ba, ReadOnlySpan<double> src, ReadOnlySpan<double> back, ReadOnlySpan<bool> keep,
+        Span<double> result)
+    {
         if (_blend == BlendMode.Normal || ba <= 0)
         {
             for (int k = 0; k < n; k++) result[k] = src[k] * alpha + back[k] * (1 - alpha);
@@ -203,38 +249,6 @@ internal sealed partial class PageDevice
 
             for (int k = 0; k < n; k++)
                 result[k] = alpha * (1 - ba) * src[k] + (1 - alpha) * back[k] + alpha * ba * mixed[k];
-        }
-
-        if (knockout)
-        {
-            for (int k = 0; k < 4; k++) result[k] = plane[offset + k] / 255.0 * (1 - fs) + result[k] * fs;
-            for (int k = 4; k < n; k++)
-                result[k] = (now - (spotPlanes![k - 4] is { } sp ? sp[pixel] / 255.0 : 0)) * (1 - fs) + result[k] * fs;
-            ra = now * (1 - fs) + ra * fs;
-        }
-
-        for (int k = 0; k < 4; k++) plane[offset + k] = ToByte(result[k]);
-        for (int k = 4; k < n; k++)
-        {
-            // The planes hold the ink itself, so that a new one starts empty: ink = alpha − complement.
-            byte ink = ToByte(ra - result[k]);
-            if (spotPlanes![k - 4] is null)
-            {
-                if (ink == 0) continue;
-                spotPlanes[k - 4] = RentSpotPlane();
-            }
-
-            spotPlanes[k - 4]![pixel] = ink;
-        }
-
-        px[offset + 3] = ToByte(ra);
-        ShowInks(layer, plane, offset);
-
-        if (layer.GroupAlpha is { } groupAlpha)
-        {
-            double g0 = groupAlpha[pixel] / 255.0;
-            double gn = knockout ? g0 * (1 - fs) + sa * fs : g0 + alpha - g0 * alpha;
-            groupAlpha[pixel] = ToByte(gn);
         }
     }
 

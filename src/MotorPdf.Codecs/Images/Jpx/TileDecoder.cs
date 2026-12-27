@@ -107,105 +107,116 @@ internal sealed class TileDecoder
             X1 = CeilDiv(_tx1, info.Dx), Y1 = CeilDiv(_ty1, info.Dy),
             Coding = s.Coding[c], Quant = s.Quant[c], RoiShift = s.RoiShift[c],
         };
-        var coding = comp.Coding;
-        int levels = coding.Levels;
+        int levels = comp.Coding.Levels;
         if (_reduce > levels) throw new PdfFormatException("JPEG 2000: the reduction is over the number of wavelet levels");
         comp.Resolutions = new Resolution[levels + 1];
         long blocks = 0;
-        for (int r = 0; r <= levels; r++)
-        {
-            int n = levels - r;
-            var res = comp.Resolutions[r] = new Resolution
-            {
-                X0 = CeilShift(comp.X0, n), Y0 = CeilShift(comp.Y0, n),
-                X1 = CeilShift(comp.X1, n), Y1 = CeilShift(comp.Y1, n),
-                PrecinctWidthExp = coding.PrecinctWidthExp[Math.Min(r, coding.PrecinctWidthExp.Length - 1)],
-                PrecinctHeightExp = coding.PrecinctHeightExp[Math.Min(r, coding.PrecinctHeightExp.Length - 1)],
-            };
-            int ppx = res.PrecinctWidthExp, ppy = res.PrecinctHeightExp;
-            if (res.X1 > res.X0 && res.Y1 > res.Y0)
-            {
-                res.PrecinctsAcross = CeilShift(res.X1, ppx) - (res.X0 >> ppx);
-                res.PrecinctsDown = CeilShift(res.Y1, ppy) - (res.Y0 >> ppy);
-            }
-
-            // Sub-bands of this resolution and where they sit in the tile-component buffer.
-            int lowW = r == 0 ? 0 : comp.Resolutions[r - 1].X1 - comp.Resolutions[r - 1].X0;
-            int lowH = r == 0 ? 0 : comp.Resolutions[r - 1].Y1 - comp.Resolutions[r - 1].Y0;
-            int[] orientations = r == 0 ? [0] : [1, 2, 3];
-            res.Bands = new Band[orientations.Length];
-            for (int b = 0; b < orientations.Length; b++)
-            {
-                int o = orientations[b];
-                int xo = o & 1, yo = o >> 1;
-                int nb = r == 0 ? levels : levels - r + 1;
-                var band = res.Bands[b] = new Band
-                {
-                    Orientation = o,
-                    X0 = BandEdge(comp.X0, nb, xo), Y0 = BandEdge(comp.Y0, nb, yo),
-                    X1 = BandEdge(comp.X1, nb, xo), Y1 = BandEdge(comp.Y1, nb, yo),
-                    OffsetX = xo * lowW, OffsetY = yo * lowH,
-                };
-                var (exponent, mantissa) = comp.Quant.Step(r == 0 ? 0 : 3 * (r - 1) + b + 1, r);
-                band.Planes = comp.Quant.GuardBits + exponent - 1 + comp.RoiShift;
-                int gain = o == 0 ? 0 : o == 3 ? 2 : 1;
-                int range = _cs.Components[c].Precision + gain;
-                band.Step = comp.Quant.Style == 0 ? 1f : (float)(Math.Pow(2, range - exponent) * (1 + mantissa / 2048.0));
-            }
-
-            // Precincts, and the code-blocks of each band inside them.
-            int xcb = Math.Min(coding.BlockWidthExp, r == 0 ? ppx : Math.Max(ppx - 1, 0));
-            int ycb = Math.Min(coding.BlockHeightExp, r == 0 ? ppy : Math.Max(ppy - 1, 0));
-            int count = res.PrecinctsAcross * res.PrecinctsDown;
-            if (count > 1 << 24) throw new PdfFormatException("JPEG 2000: too many precincts");
-            res.Precincts = new PrecinctBand[count][];
-            res.NextLayer = new int[count];
-            int bandPpx = r == 0 ? ppx : Math.Max(ppx - 1, 0), bandPpy = r == 0 ? ppy : Math.Max(ppy - 1, 0);
-            for (int k = 0; k < count; k++)
-            {
-                int px = (res.X0 >> ppx) + k % res.PrecinctsAcross;
-                int py = (res.Y0 >> ppy) + k / res.PrecinctsAcross;
-                var bands = res.Precincts[k] = new PrecinctBand[res.Bands.Length];
-                for (int b = 0; b < res.Bands.Length; b++)
-                {
-                    var band = res.Bands[b];
-                    long rx0 = (long)px << bandPpx, ry0 = (long)py << bandPpy;
-                    int x0 = (int)Math.Max(rx0, band.X0), y0 = (int)Math.Max(ry0, band.Y0);
-                    int x1 = (int)Math.Min(rx0 + (1L << bandPpx), band.X1), y1 = (int)Math.Min(ry0 + (1L << bandPpy), band.Y1);
-                    var pb = bands[b] = new PrecinctBand();
-                    if (x1 <= x0 || y1 <= y0) continue;
-                    int bx0 = x0 >> xcb, by0 = y0 >> ycb;
-                    pb.BlocksAcross = CeilShift(x1, xcb) - bx0;
-                    pb.BlocksDown = CeilShift(y1, ycb) - by0;
-                    blocks += (long)pb.BlocksAcross * pb.BlocksDown;
-                    if (blocks > 1 << 22) throw new PdfFormatException("JPEG 2000: too many code-blocks");
-                    pb.Blocks = new CodeBlock[pb.BlocksAcross * pb.BlocksDown];
-                    for (int j = 0; j < pb.BlocksDown; j++)
-                    for (int i = 0; i < pb.BlocksAcross; i++)
-                    {
-                        int cx = (bx0 + i) << xcb, cy = (by0 + j) << ycb;
-                        pb.Blocks[j * pb.BlocksAcross + i] = new CodeBlock
-                        {
-                            X0 = Math.Max(cx, x0), Y0 = Math.Max(cy, y0),
-                            X1 = Math.Min(cx + (1 << xcb), x1), Y1 = Math.Min(cy + (1 << ycb), y1),
-                        };
-                    }
-                    pb.Inclusion = new TagTree(pb.BlocksAcross, pb.BlocksDown);
-                    pb.ZeroPlanes = new TagTree(pb.BlocksAcross, pb.BlocksDown);
-                }
-            }
-        }
+        for (int r = 0; r <= levels; r++) comp.Resolutions[r] = LayoutResolution(comp, c, r, ref blocks);
         comp.Output = comp.Resolutions[levels - _reduce];
         return comp;
+    }
 
-        // Edge of a sub-band (B-15): the component edge moved by the band's offset and divided by 2^nb.
-        static int BandEdge(int edge, int nb, int offset)
+    // One resolution level of a tile-component: its area, its sub-bands and its precincts.
+    private Resolution LayoutResolution(Component comp, int c, int r, ref long blocks)
+    {
+        var coding = comp.Coding;
+        int levels = coding.Levels;
+        int n = levels - r;
+        var res = new Resolution
         {
-            long shifted = edge - (offset == 0 ? 0L : 1L << (nb - 1));
-            if (nb >= 62) return shifted > 0 ? 1 : 0;
-            long d = 1L << nb;
-            return (int)(shifted >= 0 ? (shifted + d - 1) / d : -((-shifted) / d));
+            X0 = CeilShift(comp.X0, n), Y0 = CeilShift(comp.Y0, n),
+            X1 = CeilShift(comp.X1, n), Y1 = CeilShift(comp.Y1, n),
+            PrecinctWidthExp = coding.PrecinctWidthExp[Math.Min(r, coding.PrecinctWidthExp.Length - 1)],
+            PrecinctHeightExp = coding.PrecinctHeightExp[Math.Min(r, coding.PrecinctHeightExp.Length - 1)],
+        };
+        int ppx = res.PrecinctWidthExp, ppy = res.PrecinctHeightExp;
+        if (res.X1 > res.X0 && res.Y1 > res.Y0)
+        {
+            res.PrecinctsAcross = CeilShift(res.X1, ppx) - (res.X0 >> ppx);
+            res.PrecinctsDown = CeilShift(res.Y1, ppy) - (res.Y0 >> ppy);
         }
+
+        // Sub-bands of this resolution and where they sit in the tile-component buffer.
+        int lowW = r == 0 ? 0 : comp.Resolutions[r - 1].X1 - comp.Resolutions[r - 1].X0;
+        int lowH = r == 0 ? 0 : comp.Resolutions[r - 1].Y1 - comp.Resolutions[r - 1].Y0;
+        int[] orientations = r == 0 ? [0] : [1, 2, 3];
+        res.Bands = new Band[orientations.Length];
+        for (int b = 0; b < orientations.Length; b++)
+        {
+            int o = orientations[b];
+            int xo = o & 1, yo = o >> 1;
+            int nb = r == 0 ? levels : levels - r + 1;
+            var band = res.Bands[b] = new Band
+            {
+                Orientation = o,
+                X0 = BandEdge(comp.X0, nb, xo), Y0 = BandEdge(comp.Y0, nb, yo),
+                X1 = BandEdge(comp.X1, nb, xo), Y1 = BandEdge(comp.Y1, nb, yo),
+                OffsetX = xo * lowW, OffsetY = yo * lowH,
+            };
+            var (exponent, mantissa) = comp.Quant.Step(r == 0 ? 0 : 3 * (r - 1) + b + 1, r);
+            band.Planes = comp.Quant.GuardBits + exponent - 1 + comp.RoiShift;
+            int gain = o == 0 ? 0 : o == 3 ? 2 : 1;
+            int range = _cs.Components[c].Precision + gain;
+            band.Step = comp.Quant.Style == 0 ? 1f : (float)(Math.Pow(2, range - exponent) * (1 + mantissa / 2048.0));
+        }
+
+        LayoutPrecincts(res, coding, r, ref blocks);
+        return res;
+    }
+
+    // Precincts of a resolution, and the code-blocks of each band inside them.
+    private static void LayoutPrecincts(Resolution res, CodingStyle coding, int r, ref long blocks)
+    {
+        int ppx = res.PrecinctWidthExp, ppy = res.PrecinctHeightExp;
+        int xcb = Math.Min(coding.BlockWidthExp, r == 0 ? ppx : Math.Max(ppx - 1, 0));
+        int ycb = Math.Min(coding.BlockHeightExp, r == 0 ? ppy : Math.Max(ppy - 1, 0));
+        int count = res.PrecinctsAcross * res.PrecinctsDown;
+        if (count > 1 << 24) throw new PdfFormatException("JPEG 2000: too many precincts");
+        res.Precincts = new PrecinctBand[count][];
+        res.NextLayer = new int[count];
+        int bandPpx = r == 0 ? ppx : Math.Max(ppx - 1, 0), bandPpy = r == 0 ? ppy : Math.Max(ppy - 1, 0);
+        for (int k = 0; k < count; k++)
+        {
+            int px = (res.X0 >> ppx) + k % res.PrecinctsAcross;
+            int py = (res.Y0 >> ppy) + k / res.PrecinctsAcross;
+            var bands = res.Precincts[k] = new PrecinctBand[res.Bands.Length];
+            for (int b = 0; b < res.Bands.Length; b++)
+            {
+                var band = res.Bands[b];
+                long rx0 = (long)px << bandPpx, ry0 = (long)py << bandPpy;
+                int x0 = (int)Math.Max(rx0, band.X0), y0 = (int)Math.Max(ry0, band.Y0);
+                int x1 = (int)Math.Min(rx0 + (1L << bandPpx), band.X1), y1 = (int)Math.Min(ry0 + (1L << bandPpy), band.Y1);
+                var pb = bands[b] = new PrecinctBand();
+                if (x1 <= x0 || y1 <= y0) continue;
+                int bx0 = x0 >> xcb, by0 = y0 >> ycb;
+                pb.BlocksAcross = CeilShift(x1, xcb) - bx0;
+                pb.BlocksDown = CeilShift(y1, ycb) - by0;
+                blocks += (long)pb.BlocksAcross * pb.BlocksDown;
+                if (blocks > 1 << 22) throw new PdfFormatException("JPEG 2000: too many code-blocks");
+                pb.Blocks = new CodeBlock[pb.BlocksAcross * pb.BlocksDown];
+                for (int j = 0; j < pb.BlocksDown; j++)
+                for (int i = 0; i < pb.BlocksAcross; i++)
+                {
+                    int cx = (bx0 + i) << xcb, cy = (by0 + j) << ycb;
+                    pb.Blocks[j * pb.BlocksAcross + i] = new CodeBlock
+                    {
+                        X0 = Math.Max(cx, x0), Y0 = Math.Max(cy, y0),
+                        X1 = Math.Min(cx + (1 << xcb), x1), Y1 = Math.Min(cy + (1 << ycb), y1),
+                    };
+                }
+                pb.Inclusion = new TagTree(pb.BlocksAcross, pb.BlocksDown);
+                pb.ZeroPlanes = new TagTree(pb.BlocksAcross, pb.BlocksDown);
+            }
+        }
+    }
+
+    // Edge of a sub-band (B-15): the component edge moved by the band's offset and divided by 2^nb.
+    private static int BandEdge(int edge, int nb, int offset)
+    {
+        long shifted = edge - (offset == 0 ? 0L : 1L << (nb - 1));
+        if (nb >= 62) return shifted > 0 ? 1 : 0;
+        long d = 1L << nb;
+        return (int)(shifted >= 0 ? (shifted + d - 1) / d : -((-shifted) / d));
     }
 
     /// <summary>Reads the packets, decodes the code-blocks and rebuilds each component of the tile.</summary>

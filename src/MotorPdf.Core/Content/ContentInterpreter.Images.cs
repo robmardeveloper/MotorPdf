@@ -10,110 +10,135 @@ internal sealed partial class ContentInterpreter
         var d = stream.Dictionary;
         bool isStencil = d.GetBoolean(File, "ImageMask", false);
 
-        IColorSpace? space = null;
-        if (!isStencil)
-        {
-            var csObj = File.Resolve(d.GetRaw("ColorSpace"));
-            space = csObj switch
-            {
-                PdfName n => ResolveSpace(n.Value) ?? CreateSpace(n),
-                PdfArray => CreateSpace(csObj),
-                _ => null,
-            };
-        }
-
+        IColorSpace? space = isStencil ? null : DeclaredSpace(d);
         var image = DecodeImage(stream, isStencil, space?.Components, inline);
         if (image is null) return;
 
         if (!isStencil)
         {
-            space = image.ColorHint switch
-            {
-                ImageColorHint.Gray => _ctx.DeviceSpace("DeviceGray"),
-                ImageColorHint.Rgb => _ctx.DeviceSpace("DeviceRGB"),
-                ImageColorHint.Cmyk => _ctx.DeviceSpace("DeviceCMYK"),
-                ImageColorHint.Lab => CreateSpace(LabArray(image)),
-                _ => space,
-            };
-            // No usable /ColorSpace (JPX, or a broken file): go by the number of components.
-            if (space is null || space.Components != image.Components && image.ColorHint is not null)
-            {
-                space = image.Components switch
-                {
-                    1 => _ctx.DeviceSpace("DeviceGray"),
-                    3 => _ctx.DeviceSpace("DeviceRGB"),
-                    4 => _ctx.DeviceSpace("DeviceCMYK"),
-                    _ => space,
-                };
-            }
+            space = ImageSpace(image, space);
             if (space is null) return;
         }
 
-        double[]? decode = null;
-        // JPX images ignore /Decode, except an image mask (PDF 8.9.5.3 and the JPXDecode notes in 7.4.9).
-        var chain = File.GetFilterChain(d);
-        bool jpx = chain.Count > 0 && chain[^1].Name == "JPXDecode";
-        if ((!jpx || isStencil) && File.Resolve(d.GetRaw("Decode")) is PdfArray decodeArray)
-        {
-            decode = new double[decodeArray.Count];
-            for (int i = 0; i < decode.Length; i++) decode[i] = ToNumber(File.Resolve(decodeArray[i])) ?? 0;
-        }
+        double[]? decode = ImageDecode(d, isStencil);
 
         SolidPaint? stencilPaint = null;
         Paint? stencilPattern = null;
-        if (isStencil)
-        {
-            // An uncoloured tiling pattern paints with its colour. Any other pattern fills the mask's shape itself.
-            switch (_gs.Fill.Paint)
-            {
-                case SolidPaint solid: stencilPaint = solid; break;
-                case TilingPaint { UncolouredPaint: { } u }: stencilPaint = u; break;
-                case ShadingPaint or TilingPaint: stencilPattern = _gs.Fill.Paint; break;
-                default: return;
-            }
-        }
+        if (isStencil && !StencilPaint(out stencilPaint, out stencilPattern)) return;
 
-        DecodedImage? softMask = null;
-        DecodedImage? stencilMask = null;
-        double[]? softMaskDecode = null, stencilMaskDecode = null, matte = null;
-        int[]? colorKey = null;
-        if (!inline)
-        {
-            if (File.Resolve(d.GetRaw("SMask")) is PdfStream smask)
-            {
-                softMask = DecodeImage(smask, stencil: false, components: 1);
-                softMaskDecode = NumberArray(smask.Dictionary, "Decode", 2);
-                matte = NumberArray(smask.Dictionary, "Matte", 1);
-            }
-            switch (File.Resolve(d.GetRaw("Mask")))
-            {
-                // A /Mask stream must be an image mask (8.9.6.3). Some files give a gray image instead, without
-                // /ImageMask. Other readers then take its samples as opacity, 1 opaque, like a soft mask.
-                case PdfStream maskStream when softMask is null && !maskStream.Dictionary.GetBoolean(File, "ImageMask", false)
-                                               && maskStream.Dictionary.GetRaw("ColorSpace") is not null:
-                    softMask = DecodeImage(maskStream, stencil: false, components: 1);
-                    softMaskDecode = NumberArray(maskStream.Dictionary, "Decode", 2);
-                    break;
-                case PdfStream maskStream:
-                    stencilMask = DecodeImage(maskStream, stencil: true, components: 1);
-                    stencilMaskDecode = NumberArray(maskStream.Dictionary, "Decode", 2);
-                    break;
-                case PdfArray ranges:
-                    colorKey = new int[ranges.Count];
-                    for (int i = 0; i < ranges.Count; i++) colorKey[i] = (int)Math.Clamp(ToNumber(File.Resolve(ranges[i])) ?? 0, 0, 65535);
-                    break;
-            }
-        }
+        var masks = inline ? default : ReadMasks(d);
 
         // An image can ask for its own intent with /Intent. Otherwise the one of the graphics state applies.
         var intent = File.Resolve(d.GetRaw("Intent")) is PdfName imageIntent ? ReadIntent(imageIntent.Value) : _gs.Intent;
         space = space is null ? null : _gs.Converted(space, intent);
-        var toDraw = new ImageToDraw(image, space, decode, d.GetBoolean(File, "Interpolate", false), stencilPaint, softMask, stencilMask, colorKey,
-            softMaskDecode, stencilMaskDecode, matte, stencilPattern, InGlyph: _glyphDepth > 0);
+        var toDraw = new ImageToDraw(image, space, decode, d.GetBoolean(File, "Interpolate", false), stencilPaint, masks.SoftMask,
+            masks.StencilMask, masks.ColorKey, masks.SoftMaskDecode, masks.StencilMaskDecode, masks.Matte, stencilPattern,
+            InGlyph: _glyphDepth > 0);
         // An image with its own mask (/SMask, or /Mask as a stream or a colour key) is drawn without the soft mask of
         // the graphics state (11.6.4.3). A JPX with /SMaskInData keeps it, as in pdf.js and MuPDF.
-        bool ownMask = softMask is not null || stencilMask is not null || colorKey is not null;
+        bool ownMask = masks.SoftMask is not null || masks.StencilMask is not null || masks.ColorKey is not null;
         _device.DrawImage(toDraw, _gs.Ctm, _gs.FillCompositing, ownMask ? null : _gs.SoftMask);
+    }
+
+    /// <summary>The space the image dictionary names, by resource name or written in place. Null if none fits.</summary>
+    private IColorSpace? DeclaredSpace(PdfDictionary d)
+    {
+        var csObj = File.Resolve(d.GetRaw("ColorSpace"));
+        return csObj switch
+        {
+            PdfName n => ResolveSpace(n.Value) ?? CreateSpace(n),
+            PdfArray => CreateSpace(csObj),
+            _ => null,
+        };
+    }
+
+    /// <summary>The space to draw the decoded samples in: the codec's hint first, then the declared one.</summary>
+    private IColorSpace? ImageSpace(DecodedImage image, IColorSpace? declared)
+    {
+        var space = image.ColorHint switch
+        {
+            ImageColorHint.Gray => _ctx.DeviceSpace("DeviceGray"),
+            ImageColorHint.Rgb => _ctx.DeviceSpace("DeviceRGB"),
+            ImageColorHint.Cmyk => _ctx.DeviceSpace("DeviceCMYK"),
+            ImageColorHint.Lab => CreateSpace(LabArray(image)),
+            _ => declared,
+        };
+        // No usable /ColorSpace (JPX, or a broken file): go by the number of components.
+        if (space is null || space.Components != image.Components && image.ColorHint is not null)
+        {
+            space = image.Components switch
+            {
+                1 => _ctx.DeviceSpace("DeviceGray"),
+                3 => _ctx.DeviceSpace("DeviceRGB"),
+                4 => _ctx.DeviceSpace("DeviceCMYK"),
+                _ => space,
+            };
+        }
+        return space;
+    }
+
+    /// <summary>The /Decode array, or null when there is none or the image ignores it.</summary>
+    private double[]? ImageDecode(PdfDictionary d, bool isStencil)
+    {
+        // JPX images ignore /Decode, except an image mask (PDF 8.9.5.3 and the JPXDecode notes in 7.4.9).
+        var chain = File.GetFilterChain(d);
+        bool jpx = chain.Count > 0 && chain[^1].Name == "JPXDecode";
+        if ((jpx && !isStencil) || File.Resolve(d.GetRaw("Decode")) is not PdfArray decodeArray) return null;
+        var decode = new double[decodeArray.Count];
+        for (int i = 0; i < decode.Length; i++) decode[i] = ToNumber(File.Resolve(decodeArray[i])) ?? 0;
+        return decode;
+    }
+
+    /// <summary>What paints an image mask. False when the fill paint cannot, and the mask is skipped.</summary>
+    private bool StencilPaint(out SolidPaint? solid, out Paint? pattern)
+    {
+        solid = null;
+        pattern = null;
+        // An uncoloured tiling pattern paints with its colour. Any other pattern fills the mask's shape itself.
+        switch (_gs.Fill.Paint)
+        {
+            case SolidPaint s: solid = s; return true;
+            case TilingPaint { UncolouredPaint: { } u }: solid = u; return true;
+            case ShadingPaint or TilingPaint: pattern = _gs.Fill.Paint; return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>The masks an image stream carries in /SMask and /Mask. Inline images have none.</summary>
+    private readonly record struct ImageMasks(DecodedImage? SoftMask, double[]? SoftMaskDecode, double[]? Matte,
+        DecodedImage? StencilMask, double[]? StencilMaskDecode, int[]? ColorKey);
+
+    private ImageMasks ReadMasks(PdfDictionary d)
+    {
+        DecodedImage? softMask = null;
+        DecodedImage? stencilMask = null;
+        double[]? softMaskDecode = null, stencilMaskDecode = null, matte = null;
+        int[]? colorKey = null;
+        if (File.Resolve(d.GetRaw("SMask")) is PdfStream smask)
+        {
+            softMask = DecodeImage(smask, stencil: false, components: 1);
+            softMaskDecode = NumberArray(smask.Dictionary, "Decode", 2);
+            matte = NumberArray(smask.Dictionary, "Matte", 1);
+        }
+        switch (File.Resolve(d.GetRaw("Mask")))
+        {
+            // A /Mask stream must be an image mask (8.9.6.3). Some files give a gray image instead, without
+            // /ImageMask. Other readers then take its samples as opacity, 1 opaque, like a soft mask.
+            case PdfStream maskStream when softMask is null && !maskStream.Dictionary.GetBoolean(File, "ImageMask", false)
+                                           && maskStream.Dictionary.GetRaw("ColorSpace") is not null:
+                softMask = DecodeImage(maskStream, stencil: false, components: 1);
+                softMaskDecode = NumberArray(maskStream.Dictionary, "Decode", 2);
+                break;
+            case PdfStream maskStream:
+                stencilMask = DecodeImage(maskStream, stencil: true, components: 1);
+                stencilMaskDecode = NumberArray(maskStream.Dictionary, "Decode", 2);
+                break;
+            case PdfArray ranges:
+                colorKey = new int[ranges.Count];
+                for (int i = 0; i < ranges.Count; i++) colorKey[i] = (int)Math.Clamp(ToNumber(File.Resolve(ranges[i])) ?? 0, 0, 65535);
+                break;
+        }
+        return new ImageMasks(softMask, softMaskDecode, matte, stencilMask, stencilMaskDecode, colorKey);
     }
 
     /// <summary>

@@ -82,42 +82,7 @@ internal static partial class AppearanceBuilder
         if (count > MaxBumps) return null;
         if (Crosses(p)) return null;
 
-        var centres = new List<(double X, double Y)>((int)count);
-        var concave = new List<bool>((int)count);
-        if (pinCorners)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                var (a, b) = (p[i], p[(i + 1) % n]);
-                int steps = (int)Math.Max(1, Math.Ceiling(Distance(a, b) / spacing));
-                for (int k = 0; k < steps; k++)
-                {
-                    double t = (double)k / steps;
-                    centres.Add((a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y)));
-                    // A corner that turns right on an anticlockwise outline points inwards.
-                    concave.Add(k == 0 && Cross(p[(i + n - 1) % n], a, b) < 0);
-                }
-            }
-        }
-        else
-        {
-            int total = (int)count, side = 0;
-            double step = perimeter / total, walked = 0, sideLength = Distance(p[0], p[1]);
-            for (int k = 0; k < total; k++)
-            {
-                double at = k * step;
-                while (walked + sideLength < at && side < n - 1)
-                {
-                    walked += sideLength;
-                    side++;
-                    sideLength = Distance(p[side], p[(side + 1) % n]);
-                }
-                var (a, b) = (p[side], p[(side + 1) % n]);
-                double t = Math.Clamp((at - walked) / sideLength, 0, 1);
-                centres.Add((a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y)));
-                concave.Add(false);
-            }
-        }
+        var (centres, concave) = PlaceBumps(p, pinCorners, perimeter, spacing, (int)count);
 
         // Where each bump meets the next, on the outer side.
         int m = centres.Count;
@@ -153,6 +118,53 @@ internal static partial class AppearanceBuilder
         }
         var first = meet[m - 1];
         return new CloudOutline(first.X, first.Y, curves, m);
+    }
+
+    /// <summary>
+    /// The centre of each bump, and whether it sits on an inward corner. With <paramref name="pinCorners"/> one bump is
+    /// on every vertex and the rest spread along each side, without it they are spread along the whole outline.
+    /// </summary>
+    private static (List<(double X, double Y)> Centres, List<bool> Concave) PlaceBumps(List<(double X, double Y)> p,
+        bool pinCorners, double perimeter, double spacing, int count)
+    {
+        int n = p.Count;
+        var centres = new List<(double X, double Y)>(count);
+        var concave = new List<bool>(count);
+        if (pinCorners)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                var (a, b) = (p[i], p[(i + 1) % n]);
+                int steps = (int)Math.Max(1, Math.Ceiling(Distance(a, b) / spacing));
+                for (int k = 0; k < steps; k++)
+                {
+                    double t = (double)k / steps;
+                    centres.Add((a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y)));
+                    // A corner that turns right on an anticlockwise outline points inwards.
+                    concave.Add(k == 0 && Cross(p[(i + n - 1) % n], a, b) < 0);
+                }
+            }
+        }
+        else
+        {
+            int total = count, side = 0;
+            double step = perimeter / total, walked = 0, sideLength = Distance(p[0], p[1]);
+            for (int k = 0; k < total; k++)
+            {
+                double at = k * step;
+                while (walked + sideLength < at && side < n - 1)
+                {
+                    walked += sideLength;
+                    side++;
+                    sideLength = Distance(p[side], p[(side + 1) % n]);
+                }
+                var (a, b) = (p[side], p[(side + 1) % n]);
+                double t = Math.Clamp((at - walked) / sideLength, 0, 1);
+                centres.Add((a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y)));
+                concave.Add(false);
+            }
+        }
+        return (centres, concave);
     }
 
     /// <summary>An anticlockwise arc as cubic curves of at most a quarter turn each.</summary>

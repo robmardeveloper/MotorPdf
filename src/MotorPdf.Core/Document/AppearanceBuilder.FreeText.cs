@@ -311,23 +311,7 @@ internal static partial class AppearanceBuilder
                 w.Line("S");
                 drawn = true;
             }
-            if (annot.GetName(file, "IT") == "FreeTextCallout" && Numbers("CL", 6) is { Count: 4 or 6 } cl)
-            {
-                // The callout line, from its knee or the box to (x1, y1), where LE puts its ending.
-                double lw = border.Width > 0 ? border.Width : 1;
-                if (bw <= 0) new BorderStyle(lw, border.Dash).Write(w, lineColour.TrimEnd('\n'));
-                if (fill is not null) w.Line(fill);
-                int points = cl.Count / 2;
-                w.Op("m", cl[0], cl[1]);
-                for (int i = 1; i < points; i++) w.Op("l", cl[2 * i], cl[2 * i + 1]);
-                w.Line("S");
-                if (Direction(cl, 0, 1) is { } d)
-                {
-                    w.Line("[] 0 d");
-                    Ending(w, CalloutEnding(), cl[0], cl[1], d.X, d.Y, lw, fill is not null);
-                }
-                drawn = true;
-            }
+            if (Callout(w, border, bw, fill, lineColour)) drawn = true;
             w.Line("Q");
 
             double x0 = box.X0 + bw, y0 = box.Y0 + bw, width = box.Width - 2 * bw, height = box.Height - 2 * bw;
@@ -335,9 +319,36 @@ internal static partial class AppearanceBuilder
             if (rich is not null) return width > 0 && height > 0 ? rich.Write(w, x0, y0, width, height, q) : drawn;
             if (!font.CanWrite || width <= 0 || height <= 0 || size <= 0) return drawn;
 
+            WriteText(w, da.Font, daState, textColour, font, size, text, (x0, y0, width, height), q ?? ds.Align ?? 0);
+            return true;
+        }
+
+        /// <summary>The callout line, from its knee or the box to (x1, y1), where LE puts its ending. False if there is none.</summary>
+        private bool Callout(ContentWriter w, BorderStyle border, double bw, string? fill, string lineColour)
+        {
+            if (annot.GetName(file, "IT") != "FreeTextCallout" || Numbers("CL", 6) is not { Count: 4 or 6 } cl) return false;
+            double lw = border.Width > 0 ? border.Width : 1;
+            if (bw <= 0) new BorderStyle(lw, border.Dash).Write(w, lineColour.TrimEnd('\n'));
+            if (fill is not null) w.Line(fill);
+            int points = cl.Count / 2;
+            w.Op("m", cl[0], cl[1]);
+            for (int i = 1; i < points; i++) w.Op("l", cl[2 * i], cl[2 * i + 1]);
+            w.Line("S");
+            if (Direction(cl, 0, 1) is { } d)
+            {
+                w.Line("[] 0 d");
+                Ending(w, CalloutEnding(), cl[0], cl[1], d.X, d.Y, lw, fill is not null);
+            }
+            return true;
+        }
+
+        /// <summary>The plain text, wrapped to the box and clipped to it, from the top.</summary>
+        private static void WriteText(ContentWriter w, string fontName, string daState, string textColour, FieldFont font,
+            double size, string text, (double X0, double Y0, double Width, double Height) area, int align)
+        {
+            var (x0, y0, width, height) = area;
             double innerWidth = Math.Max(width - 2 * Padding, 0);
             var lines = FieldLayout.Wrap(font, text, size, innerWidth);
-            int align = q ?? ds.Align ?? 0;
 
             w.Line("q");
             w.Op("re", x0, y0, width, height);
@@ -345,7 +356,7 @@ internal static partial class AppearanceBuilder
             w.Line("BT");
             if (daState.Length > 0) w.Line(daState.TrimEnd('\n'));
             w.Line(textColour.TrimEnd('\n'));
-            w.Line($"/{da.Font} {ContentWriter.Format(size)} Tf");
+            w.Line($"/{fontName} {ContentWriter.Format(size)} Tf");
             double y = y0 + height - Padding - size * AscentFactor;
             int count = 0;
             foreach (var line in lines)
@@ -367,7 +378,6 @@ internal static partial class AppearanceBuilder
             }
             w.Line("ET");
             w.Line("Q");
-            return true;
         }
 
         /// <summary>LE of a free text is a single name (table 174). Some writers put an array: then its first name.</summary>

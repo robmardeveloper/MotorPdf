@@ -79,39 +79,13 @@ internal static class SymbolDictionary
     {
         var cancellation = limits.Cancellation;
         var d = s.Data;
-        if (d.Length < 2) throw new Jbig2DataException("Symbol dictionary segment is too short");
+        var (huffman, refAgg, contextUsed, contextRetained, template, refinementTemplate, at, refinementAt, exportCount, newCount, pos)
+            = ReadHeader(d);
         int flags = BinaryPrimitives.ReadUInt16BigEndian(d);
-        bool huffman = (flags & 1) != 0;
-        bool refAgg = (flags & 2) != 0;
         int dhSelection = (flags >> 2) & 3;
         int dwSelection = (flags >> 4) & 3;
         int bmSizeSelection = (flags >> 6) & 1;
         int aggInstSelection = (flags >> 7) & 1;
-        bool contextUsed = (flags & 0x100) != 0;
-        bool contextRetained = (flags & 0x200) != 0;
-        int template = (flags >> 10) & 3;
-        int refinementTemplate = (flags >> 12) & 1;
-        int pos = 2;
-
-        var at = new sbyte[8];
-        if (!huffman)
-        {
-            int count = template == 0 ? 8 : 2;
-            if (d.Length < pos + count) throw new Jbig2DataException("Symbol dictionary AT flags are cut short");
-            for (int i = 0; i < count; i++) at[i] = (sbyte)d[pos + i];
-            pos += count;
-        }
-        sbyte[] refinementAt = [-1, -1, -1, -1];
-        if (refAgg && refinementTemplate == 0)
-        {
-            if (d.Length < pos + 4) throw new Jbig2DataException("Symbol dictionary refinement AT flags are cut short");
-            for (int i = 0; i < 4; i++) refinementAt[i] = (sbyte)d[pos + i];
-            pos += 4;
-        }
-        if (d.Length < pos + 8) throw new Jbig2DataException("Symbol dictionary segment is too short");
-        long exportCount = BinaryPrimitives.ReadUInt32BigEndian(d[pos..]);
-        long newCount = BinaryPrimitives.ReadUInt32BigEndian(d[(pos + 4)..]);
-        pos += 8;
 
         var c = new Jbig2Coding();
         HuffmanTable? dh = null, dw = null, bmSize = null, aggInst = null;
@@ -197,6 +171,44 @@ internal static class SymbolDictionary
 
         var exports = Exports(c, symbols, exportCount, cancellation);
         return new SymbolDictionaryResult(exports, contextRetained ? gb : null, contextRetained && refAgg ? c.Gr : null);
+    }
+
+    /// <summary>The flags, the AT pixels and the symbol counts at the start of the segment (7.4.2.1).</summary>
+    private readonly record struct Header(bool Huffman, bool RefAgg, bool ContextUsed, bool ContextRetained, int Template,
+        int RefinementTemplate, sbyte[] At, sbyte[] RefinementAt, long ExportCount, long NewCount, int DataStart);
+
+    private static Header ReadHeader(ReadOnlySpan<byte> d)
+    {
+        if (d.Length < 2) throw new Jbig2DataException("Symbol dictionary segment is too short");
+        int flags = BinaryPrimitives.ReadUInt16BigEndian(d);
+        bool huffman = (flags & 1) != 0;
+        bool refAgg = (flags & 2) != 0;
+        bool contextUsed = (flags & 0x100) != 0;
+        bool contextRetained = (flags & 0x200) != 0;
+        int template = (flags >> 10) & 3;
+        int refinementTemplate = (flags >> 12) & 1;
+        int pos = 2;
+
+        var at = new sbyte[8];
+        if (!huffman)
+        {
+            int count = template == 0 ? 8 : 2;
+            if (d.Length < pos + count) throw new Jbig2DataException("Symbol dictionary AT flags are cut short");
+            for (int i = 0; i < count; i++) at[i] = (sbyte)d[pos + i];
+            pos += count;
+        }
+        sbyte[] refinementAt = [-1, -1, -1, -1];
+        if (refAgg && refinementTemplate == 0)
+        {
+            if (d.Length < pos + 4) throw new Jbig2DataException("Symbol dictionary refinement AT flags are cut short");
+            for (int i = 0; i < 4; i++) refinementAt[i] = (sbyte)d[pos + i];
+            pos += 4;
+        }
+        if (d.Length < pos + 8) throw new Jbig2DataException("Symbol dictionary segment is too short");
+        long exportCount = BinaryPrimitives.ReadUInt32BigEndian(d[pos..]);
+        long newCount = BinaryPrimitives.ReadUInt32BigEndian(d[(pos + 4)..]);
+        return new Header(huffman, refAgg, contextUsed, contextRetained, template, refinementTemplate, at, refinementAt,
+            exportCount, newCount, pos + 8);
     }
 
     private static Jbig2DataException Wrong() => new("Symbol dictionary with a reserved table selection");
